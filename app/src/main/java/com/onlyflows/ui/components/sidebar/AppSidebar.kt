@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -196,7 +197,7 @@ fun AppSidebar(
                 if ("nav_datetracker" !in hidden) item(key = "nav_datetracker") { NavItem(Icons.Outlined.Timer,        Color(0xFFFF6B6B),  "Dates & Countdowns",  isSelected = route == Screen.DateTracker.route)  { navigateTab(navController, Screen.DateTracker.route);  onItemSelected() } }
                 if ("nav_repeating" !in hidden)   item(key = "nav_repeating")   { NavItem(Icons.Outlined.Autorenew,    Color(0xFF4A90D9),  "Repeating",        isSelected = route == Screen.Repeating.route)    { navigateTab(navController, Screen.Repeating.route);    onItemSelected() } }
                 if ("nav_trash" !in hidden)       item(key = "nav_trash")       { NavItem(Icons.Outlined.Delete, MaterialTheme.colorScheme.onSurfaceVariant, "Trash", isSelected = route == Screen.Trash.route) { navigateTab(navController, Screen.Trash.route);        onItemSelected() } }
-                if ("nav_archived" !in hidden)    item(key = "nav_archived")    { NavItem(Icons.Outlined.Archive, MaterialTheme.colorScheme.onSurfaceVariant, "Archived", isSelected = route == Screen.Archived.route) { navigateTab(navController, Screen.Archived.route); onItemSelected() } }
+                if ("nav_archived" !in hidden)    item(key = "nav_archived")    { NavItem(Icons.Outlined.Archive, MaterialTheme.colorScheme.onSurfaceVariant, "Archived lists", isSelected = route == Screen.Archived.route) { navigateTab(navController, Screen.Archived.route); onItemSelected() } }
             }
 
             // Divider before folders + projects section
@@ -222,7 +223,8 @@ fun AppSidebar(
                         else null,
                     ),
                 ) { _ ->
-                    val dragMod = Modifier.longPressDraggableHandle()
+                    // Drag starts at once on the grip; a long press on the row stays "open the menu"
+                    val dragMod = Modifier.draggableHandle()
                     when (entry) {
                         is TopLevelEntry.FolderNode -> {
                             val expanded = entry.folder.id in state.expandedFolderIds
@@ -297,13 +299,13 @@ fun AppSidebar(
             ) {
                 Icon(
                     Icons.Outlined.Add,
-                    contentDescription = "New Group",
+                    contentDescription = "New area",
                     tint               = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier           = Modifier.size(17.dp),
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    "New Group",
+                    "New Area",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -336,7 +338,7 @@ fun AppSidebar(
             project   = project,
             folders   = state.entries.filterIsInstance<SidebarEntry.FolderHeader>().map { it.folder },
             onEdit    = {
-                navController.navigate(Screen.ProjectDetail.createRoute(project.id, openEdit = true))
+                navigateToProjectTop(navController, project.id, openEdit = true)
                 onItemSelected()
             },
             onMove    = { folderId -> viewModel.onEvent(SidebarEvent.MoveProject(project.id, folderId)) },
@@ -354,7 +356,11 @@ fun AppSidebar(
                     .firstOrNull { it.folder.id == fid }?.folder?.title
             },
             onCreate  = { title, colorHex, type, iconEmoji ->
-                viewModel.onEvent(SidebarEvent.CreateProject(title, colorHex, createProjectFolderId, type, iconEmoji))
+                // Open what was just made: creating a list is the first step of filling it
+                val id = "project_${System.currentTimeMillis()}"
+                viewModel.onEvent(SidebarEvent.CreateProject(title, colorHex, createProjectFolderId, type, iconEmoji, id))
+                navigateToProjectTop(navController, id)
+                onItemSelected()
             },
             onDismiss = { showCreateProject = false },
         )
@@ -550,7 +556,7 @@ private fun FolderItem(
                     overflow   = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text  = if (projectCount == 1) "1 project" else "$projectCount projects",
+                    text  = if (projectCount == 1) "1 item" else "$projectCount items",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                 )
@@ -579,7 +585,7 @@ private fun FolderItem(
                 imageVector        = Icons.Outlined.DragIndicator,
                 contentDescription = "Drag to reorder",
                 tint               = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
-                modifier           = Modifier.size(16.dp).then(dragHandleModifier),
+                modifier           = Modifier.size(32.dp).then(dragHandleModifier).padding(8.dp),
             )
         }
         Spacer(Modifier.width(4.dp))
@@ -642,7 +648,7 @@ private fun ProjectItem(
                 imageVector        = Icons.Outlined.DragIndicator,
                 contentDescription = "Drag to reorder",
                 tint               = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
-                modifier           = Modifier.size(14.dp).then(dragHandleModifier),
+                modifier           = Modifier.size(32.dp).then(dragHandleModifier).padding(9.dp),
             )
         }
     }
@@ -749,6 +755,7 @@ private fun FolderEditSheet(
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
     ModalBottomSheet(
+        sheetState       = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
         onDismissRequest = onDismiss,
         containerColor   = MaterialTheme.colorScheme.surface,
     ) {
@@ -815,8 +822,10 @@ private fun ProjectContextSheet(
 ) {
     var showMoveMenu      by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showArchiveConfirm by remember { mutableStateOf(false) }
 
     ModalBottomSheet(
+        sheetState       = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
         onDismissRequest = onDismiss,
         containerColor   = MaterialTheme.colorScheme.surface,
     ) {
@@ -854,6 +863,21 @@ private fun ProjectContextSheet(
                         Spacer(Modifier.height(8.dp))
                     }
                 }
+                showArchiveConfirm -> {
+                    Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                        Text(
+                            "Archive \"${project.title}\"? It leaves the sidebar and its tasks are hidden. You can restore it from Archived lists.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { showArchiveConfirm = false }, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                            Button(onClick = { onArchive(); onDismiss() }, modifier = Modifier.weight(1f)) { Text("Archive") }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                    }
+                }
                 showMoveMenu -> {
                     ContextAction(icon = Icons.Outlined.FolderOff, label = "No area (standalone)", selected = project.folderId == null, onClick = { onMove(null); onDismiss() })
                     folders.forEach { folder ->
@@ -863,7 +887,7 @@ private fun ProjectContextSheet(
                 else -> {
                     ContextAction(Icons.Outlined.Edit, "Edit", onClick = { onEdit(); onDismiss() })
                     ContextAction(Icons.Outlined.DriveFileMove, "Move to area…", onClick = { showMoveMenu = true })
-                    ContextAction(Icons.Outlined.Archive, "Archive", onClick = { onArchive(); onDismiss() })
+                    ContextAction(Icons.Outlined.Archive, "Archive", onClick = { showArchiveConfirm = true })
                     ContextAction(Icons.Outlined.DeleteOutline, "Delete", tint = MaterialTheme.colorScheme.error, onClick = { showDeleteConfirm = true })
                 }
             }
@@ -915,11 +939,16 @@ private fun ProjectCreateSheet(
     var iconEmoji by remember { mutableStateOf("") }
     var showIconPicker by remember { mutableStateOf(false) }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
+    ModalBottomSheet(sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true), onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
+        val titleFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+        LaunchedEffect(Unit) { runCatching { titleFocus.requestFocus() } }
+        val submit = { if (title.isNotBlank()) { onCreate(title.trim(), selected, type, iconEmoji.trim()); onDismiss() } }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
+                .imePadding()
                 .padding(horizontal = 20.dp, vertical = 8.dp),
         ) {
             Text(
@@ -975,7 +1004,12 @@ private fun ProjectCreateSheet(
                 onValueChange = { title = it },
                 label         = { Text("Title") },
                 singleLine    = true,
-                modifier      = Modifier.fillMaxWidth(),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                    capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Sentences,
+                    imeAction = androidx.compose.ui.text.input.ImeAction.Done,
+                ),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { submit() }),
+                modifier      = Modifier.fillMaxWidth().focusRequester(titleFocus),
             )
             if (type == ProjectType.LIST) {
                 Spacer(Modifier.height(8.dp))
@@ -995,7 +1029,7 @@ private fun ProjectCreateSheet(
             )
             Spacer(Modifier.height(16.dp))
             Button(
-                onClick  = { if (title.isNotBlank()) { onCreate(title.trim(), selected, type, iconEmoji.trim()); onDismiss() } },
+                onClick  = { submit() },
                 enabled  = title.isNotBlank(),
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("Create") }
@@ -1022,26 +1056,30 @@ private fun FolderCreateSheet(
     onDismiss: () -> Unit,
 ) {
     var name by remember { mutableStateOf("") }
+    val submit = { if (name.isNotBlank()) { onCreate(name.trim()); onDismiss() } }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
+    ModalBottomSheet(sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true), onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
+                .imePadding()
                 .padding(horizontal = 20.dp, vertical = 8.dp),
         ) {
-            Text("New Group", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text("New Area", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(16.dp))
             OutlinedTextField(
                 value         = name,
                 onValueChange = { name = it },
                 label         = { Text("Name") },
                 singleLine    = true,
-                modifier      = Modifier.fillMaxWidth(),
+                keyboardOptions = com.onlyflows.ui.components.DoneKeyboard,
+                keyboardActions = com.onlyflows.ui.components.doneActions(submit),
+                modifier      = Modifier.fillMaxWidth().focusRequester(com.onlyflows.ui.components.rememberAutoFocus()),
             )
             Spacer(Modifier.height(16.dp))
             Button(
-                onClick  = { if (name.isNotBlank()) { onCreate(name.trim()); onDismiss() } },
+                onClick  = { submit() },
                 enabled  = name.isNotBlank(),
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("Create") }
@@ -1061,6 +1099,17 @@ fun navigateTab(navController: NavController, route: String) {
         }
         launchSingleTop = true
         restoreState    = true
+    }
+}
+
+/**
+ * Opens a project from a top-level place (sidebar, Quick Find): it replaces whatever was open
+ * above the start screen, so Back goes to Today instead of walking through every project opened.
+ */
+fun navigateToProjectTop(navController: NavController, projectId: String, openEdit: Boolean = false) {
+    navController.navigate(Screen.ProjectDetail.createRoute(projectId, openEdit)) {
+        popUpTo(navController.graph.findStartDestination().id) { inclusive = false }
+        launchSingleTop = true
     }
 }
 
@@ -1144,7 +1193,7 @@ private fun SidebarPreviewContent() {
             ) {
                 Icon(Icons.Outlined.Add, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(17.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("New Group", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("New Area", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             IconButton(onClick = {}) {
                 Icon(Icons.Outlined.Settings, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))

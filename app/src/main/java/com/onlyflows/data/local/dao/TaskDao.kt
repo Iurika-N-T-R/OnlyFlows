@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.Flow
 interface TaskDao {
 
     // Inbox = no project AND no explicit scheduled group (unprocessed tasks)
-    @Query("SELECT * FROM tasks WHERE projectId IS NULL AND scheduledGroup IS NULL AND isCompleted = 0 AND isArchived = 0 AND deletedAt IS NULL ORDER BY sortOrder ASC")
+    @Query("SELECT * FROM tasks WHERE projectId IS NULL AND scheduledGroup IS NULL AND isCompleted = 0 AND isArchived = 0 AND (projectId IS NULL OR projectId NOT IN (SELECT id FROM projects WHERE isArchived = 1)) AND deletedAt IS NULL ORDER BY sortOrder ASC")
     fun observeInbox(): Flow<List<TaskEntity>>
 
     @Query("SELECT * FROM tasks WHERE id = :id AND deletedAt IS NULL LIMIT 1")
@@ -22,24 +22,23 @@ interface TaskDao {
     @Query("UPDATE tasks SET goalIds = :goalIds, updatedAt = :now WHERE id = :id")
     suspend fun setGoals(id: String, goalIds: String, now: String)
 
-    // Anytime = explicitly moved there (any task) OR project tasks with priority and no due date (auto)
+    // Anytime = explicitly moved there (any task) OR project tasks with no due date and no explicit group (auto)
     @Query("""
         SELECT * FROM tasks
-        WHERE isCompleted = 0 AND isArchived = 0 AND dueDate IS NULL AND deletedAt IS NULL
+        WHERE isCompleted = 0 AND isArchived = 0 AND (projectId IS NULL OR projectId NOT IN (SELECT id FROM projects WHERE isArchived = 1)) AND dueDate IS NULL AND deletedAt IS NULL
           AND (scheduledGroup = 'ANYTIME'
-            OR (projectId IS NOT NULL AND priority != 'NONE' AND scheduledGroup IS NULL))
+            OR (projectId IS NOT NULL AND scheduledGroup IS NULL))
         ORDER BY
           CASE priority WHEN 'HIGH' THEN 1 WHEN 'MEDIUM' THEN 2 WHEN 'LOW' THEN 3 ELSE 4 END,
           sortOrder ASC
     """)
     fun observeAnytime(): Flow<List<TaskEntity>>
 
-    // Someday = explicitly moved there (any task) OR project tasks without priority and no due date (auto)
+    // Someday = only what was explicitly moved there; project tasks no longer land here on their own
     @Query("""
         SELECT * FROM tasks
-        WHERE isCompleted = 0 AND isArchived = 0 AND dueDate IS NULL AND deletedAt IS NULL
-          AND (scheduledGroup = 'SOMEDAY'
-            OR (projectId IS NOT NULL AND priority = 'NONE' AND scheduledGroup IS NULL))
+        WHERE isCompleted = 0 AND isArchived = 0 AND (projectId IS NULL OR projectId NOT IN (SELECT id FROM projects WHERE isArchived = 1)) AND dueDate IS NULL AND deletedAt IS NULL
+          AND scheduledGroup = 'SOMEDAY'
         ORDER BY sortOrder ASC
     """)
     fun observeSomeday(): Flow<List<TaskEntity>>
@@ -49,7 +48,7 @@ interface TaskDao {
 
     @Query("""
         SELECT * FROM tasks
-        WHERE isCompleted = 0 AND isArchived = 0 AND deletedAt IS NULL
+        WHERE isCompleted = 0 AND isArchived = 0 AND (projectId IS NULL OR projectId NOT IN (SELECT id FROM projects WHERE isArchived = 1)) AND deletedAt IS NULL
           AND (
             scheduledGroup IN ('TODAY', 'THIS_EVENING')
             OR dueDate = :today
@@ -61,7 +60,7 @@ interface TaskDao {
 
     @Query("""
         SELECT * FROM tasks
-        WHERE isCompleted = 0 AND isArchived = 0 AND deletedAt IS NULL
+        WHERE isCompleted = 0 AND isArchived = 0 AND (projectId IS NULL OR projectId NOT IN (SELECT id FROM projects WHERE isArchived = 1)) AND deletedAt IS NULL
           AND (
             dueDate < :today
             OR (scheduledGroup = 'TODAY' AND (dueDate IS NULL OR dueDate < :today))
@@ -72,7 +71,7 @@ interface TaskDao {
 
     @Query("""
         SELECT * FROM tasks
-        WHERE isCompleted = 0 AND isArchived = 0 AND deletedAt IS NULL
+        WHERE isCompleted = 0 AND isArchived = 0 AND (projectId IS NULL OR projectId NOT IN (SELECT id FROM projects WHERE isArchived = 1)) AND deletedAt IS NULL
           AND (:projectId IS NULL OR projectId = :projectId)
           AND (:sectionId IS NULL OR sectionId = :sectionId)
         ORDER BY
@@ -84,7 +83,7 @@ interface TaskDao {
         sectionId: String? = null
     ): Flow<List<TaskEntity>>
 
-    @Query("SELECT * FROM tasks WHERE dueDate IS NOT NULL AND isCompleted = 0 AND isArchived = 0 AND deletedAt IS NULL ORDER BY dueDate ASC, sortOrder ASC")
+    @Query("SELECT * FROM tasks WHERE dueDate IS NOT NULL AND isCompleted = 0 AND isArchived = 0 AND (projectId IS NULL OR projectId NOT IN (SELECT id FROM projects WHERE isArchived = 1)) AND deletedAt IS NULL ORDER BY dueDate ASC, sortOrder ASC")
     fun observeUpcoming(): Flow<List<TaskEntity>>
 
     // ── Counts for sidebar ────────────────────────────────────────────────────
@@ -113,19 +112,19 @@ interface TaskDao {
     fun observeAllProjectProgress(): Flow<List<ProjectTaskCount>>
 
     /** Count inbox tasks (unprocessed: no project, no scheduled group, not completed) */
-    @Query("SELECT COUNT(*) FROM tasks WHERE projectId IS NULL AND scheduledGroup IS NULL AND isCompleted = 0 AND isArchived = 0 AND deletedAt IS NULL")
+    @Query("SELECT COUNT(*) FROM tasks WHERE projectId IS NULL AND scheduledGroup IS NULL AND isCompleted = 0 AND isArchived = 0 AND (projectId IS NULL OR projectId NOT IN (SELECT id FROM projects WHERE isArchived = 1)) AND deletedAt IS NULL")
     fun observeInboxCount(): Flow<Int>
 
     /** Count today tasks (not completed, not archived) */
-    @Query("SELECT COUNT(*) FROM tasks WHERE scheduledGroup = 'TODAY' AND isCompleted = 0 AND isArchived = 0 AND deletedAt IS NULL AND (dueDate IS NULL OR dueDate >= :today)")
+    @Query("SELECT COUNT(*) FROM tasks WHERE scheduledGroup = 'TODAY' AND isCompleted = 0 AND isArchived = 0 AND (projectId IS NULL OR projectId NOT IN (SELECT id FROM projects WHERE isArchived = 1)) AND deletedAt IS NULL AND (dueDate IS NULL OR dueDate >= :today)")
     fun observeTodayCount(today: String = java.time.LocalDate.now().toString()): Flow<Int>
 
     /** Count overdue tasks (past due date, not completed, not archived) */
-    @Query("SELECT COUNT(*) FROM tasks WHERE dueDate < :today AND isCompleted = 0 AND isArchived = 0 AND deletedAt IS NULL")
+    @Query("SELECT COUNT(*) FROM tasks WHERE dueDate < :today AND isCompleted = 0 AND isArchived = 0 AND (projectId IS NULL OR projectId NOT IN (SELECT id FROM projects WHERE isArchived = 1)) AND deletedAt IS NULL")
     fun observeOverdueCount(today: String): Flow<Int>
 
     /** All active (non-completed, non-archived, non-deleted) tasks globally */
-    @Query("SELECT COUNT(*) FROM tasks WHERE isCompleted = 0 AND isArchived = 0 AND deletedAt IS NULL")
+    @Query("SELECT COUNT(*) FROM tasks WHERE isCompleted = 0 AND isArchived = 0 AND (projectId IS NULL OR projectId NOT IN (SELECT id FROM projects WHERE isArchived = 1)) AND deletedAt IS NULL")
     fun observeActiveCount(): Flow<Int>
 
     /** All completed tasks globally */
@@ -136,11 +135,11 @@ interface TaskDao {
     @Query("SELECT COUNT(*) FROM tasks WHERE isArchived = 1 AND deletedAt IS NULL")
     fun observeAllArchivedCount(): Flow<Int>
 
-    @Query("SELECT * FROM tasks WHERE dueDate >= :today AND isCompleted = 0 AND isArchived = 0 AND deletedAt IS NULL ORDER BY dueDate ASC LIMIT 3")
+    @Query("SELECT * FROM tasks WHERE dueDate >= :today AND isCompleted = 0 AND isArchived = 0 AND (projectId IS NULL OR projectId NOT IN (SELECT id FROM projects WHERE isArchived = 1)) AND deletedAt IS NULL ORDER BY dueDate ASC LIMIT 3")
     suspend fun getUpcomingDeadlines(today: String): List<TaskEntity>
 
     /** All active tasks with a due time or start time from today on — alarm reconciliation. */
-    @Query("SELECT * FROM tasks WHERE ((dueDate >= :today AND dueTime IS NOT NULL) OR (startDate >= :today AND startTime IS NOT NULL)) AND isCompleted = 0 AND isArchived = 0 AND deletedAt IS NULL")
+    @Query("SELECT * FROM tasks WHERE ((dueDate >= :today AND dueTime IS NOT NULL) OR (startDate >= :today AND startTime IS NOT NULL)) AND isCompleted = 0 AND isArchived = 0 AND (projectId IS NULL OR projectId NOT IN (SELECT id FROM projects WHERE isArchived = 1)) AND deletedAt IS NULL")
     suspend fun getUpcomingTimed(today: String): List<TaskEntity>
 
     @Query("SELECT COUNT(*) FROM tasks WHERE isCompleted = 1 AND deletedAt IS NULL AND completedAt >= :sevenDaysAgo")
@@ -203,7 +202,7 @@ interface TaskDao {
     fun observeAllWithItems(): Flow<List<TaskWithChecklistItems>>
 
     @Transaction
-    @Query("SELECT * FROM tasks WHERE projectId IS NULL AND scheduledGroup IS NULL AND isCompleted = 0 AND isArchived = 0 AND deletedAt IS NULL ORDER BY sortOrder ASC")
+    @Query("SELECT * FROM tasks WHERE projectId IS NULL AND scheduledGroup IS NULL AND isCompleted = 0 AND isArchived = 0 AND (projectId IS NULL OR projectId NOT IN (SELECT id FROM projects WHERE isArchived = 1)) AND deletedAt IS NULL ORDER BY sortOrder ASC")
     fun observeInboxWithItems(): Flow<List<TaskWithChecklistItems>>
 
     @Transaction
@@ -233,7 +232,7 @@ interface TaskDao {
     @Transaction
     @Query("""
         SELECT * FROM tasks
-        WHERE isCompleted = 0 AND isArchived = 0 AND deletedAt IS NULL
+        WHERE isCompleted = 0 AND isArchived = 0 AND (projectId IS NULL OR projectId NOT IN (SELECT id FROM projects WHERE isArchived = 1)) AND deletedAt IS NULL
           AND (
             scheduledGroup IN ('TODAY', 'THIS_EVENING')
             OR dueDate = :today
@@ -271,18 +270,18 @@ interface TaskDao {
     fun observeTodayAbandonedWithItems(today: String): Flow<List<TaskWithChecklistItems>>
 
     @Transaction
-    @Query("SELECT * FROM tasks WHERE dueDate < :today AND isCompleted = 0 AND isArchived = 0 AND deletedAt IS NULL ORDER BY dueDate ASC, sortOrder ASC")
+    @Query("SELECT * FROM tasks WHERE dueDate < :today AND isCompleted = 0 AND isArchived = 0 AND (projectId IS NULL OR projectId NOT IN (SELECT id FROM projects WHERE isArchived = 1)) AND deletedAt IS NULL ORDER BY dueDate ASC, sortOrder ASC")
     fun observeOverdueWithItems(today: String): Flow<List<TaskWithChecklistItems>>
 
     @Transaction
-    @Query("SELECT * FROM tasks WHERE dueDate IS NOT NULL AND isCompleted = 0 AND isArchived = 0 AND deletedAt IS NULL ORDER BY dueDate ASC, sortOrder ASC")
+    @Query("SELECT * FROM tasks WHERE dueDate IS NOT NULL AND isCompleted = 0 AND isArchived = 0 AND (projectId IS NULL OR projectId NOT IN (SELECT id FROM projects WHERE isArchived = 1)) AND deletedAt IS NULL ORDER BY dueDate ASC, sortOrder ASC")
     fun observeUpcomingWithItems(): Flow<List<TaskWithChecklistItems>>
 
     /** Every live repeating task — the rule itself, not the occurrences it has produced. */
     @Transaction
     @Query("""
         SELECT * FROM tasks
-        WHERE recurrenceJson IS NOT NULL AND isCompleted = 0 AND isArchived = 0 AND deletedAt IS NULL
+        WHERE recurrenceJson IS NOT NULL AND isCompleted = 0 AND isArchived = 0 AND (projectId IS NULL OR projectId NOT IN (SELECT id FROM projects WHERE isArchived = 1)) AND deletedAt IS NULL
         ORDER BY dueDate ASC, sortOrder ASC
     """)
     fun observeRecurringWithItems(): Flow<List<TaskWithChecklistItems>>
@@ -290,9 +289,9 @@ interface TaskDao {
     @Transaction
     @Query("""
         SELECT * FROM tasks
-        WHERE isCompleted = 0 AND isArchived = 0 AND dueDate IS NULL AND deletedAt IS NULL
+        WHERE isCompleted = 0 AND isArchived = 0 AND (projectId IS NULL OR projectId NOT IN (SELECT id FROM projects WHERE isArchived = 1)) AND dueDate IS NULL AND deletedAt IS NULL
           AND (scheduledGroup = 'ANYTIME'
-            OR (projectId IS NOT NULL AND priority != 'NONE' AND scheduledGroup IS NULL))
+            OR (projectId IS NOT NULL AND scheduledGroup IS NULL))
         ORDER BY
           CASE priority WHEN 'HIGH' THEN 1 WHEN 'MEDIUM' THEN 2 WHEN 'LOW' THEN 3 ELSE 4 END,
           sortOrder ASC
@@ -302,9 +301,8 @@ interface TaskDao {
     @Transaction
     @Query("""
         SELECT * FROM tasks
-        WHERE isCompleted = 0 AND isArchived = 0 AND dueDate IS NULL AND deletedAt IS NULL
-          AND (scheduledGroup = 'SOMEDAY'
-            OR (projectId IS NOT NULL AND priority = 'NONE' AND scheduledGroup IS NULL))
+        WHERE isCompleted = 0 AND isArchived = 0 AND (projectId IS NULL OR projectId NOT IN (SELECT id FROM projects WHERE isArchived = 1)) AND dueDate IS NULL AND deletedAt IS NULL
+          AND scheduledGroup = 'SOMEDAY'
         ORDER BY sortOrder ASC
     """)
     fun observeSomedayWithItems(): Flow<List<TaskWithChecklistItems>>
@@ -319,14 +317,14 @@ interface TaskDao {
     @Transaction
     @Query("""SELECT * FROM tasks WHERE isCompleted = 1 AND isArchived = 0 AND deletedAt IS NULL
         AND completedAt >= :startOfDay
-        AND (scheduledGroup = 'ANYTIME' OR (projectId IS NOT NULL AND priority != 'NONE' AND scheduledGroup IS NULL))
+        AND (scheduledGroup = 'ANYTIME' OR (projectId IS NOT NULL AND scheduledGroup IS NULL))
         ORDER BY completedAt DESC""")
     fun observeAnytimeCompletedWithItems(startOfDay: String): Flow<List<TaskWithChecklistItems>>
 
     @Transaction
     @Query("""SELECT * FROM tasks WHERE isCompleted = 1 AND isArchived = 0 AND deletedAt IS NULL
         AND completedAt >= :startOfDay
-        AND (scheduledGroup = 'SOMEDAY' OR (projectId IS NOT NULL AND priority = 'NONE' AND scheduledGroup IS NULL))
+        AND scheduledGroup = 'SOMEDAY'
         ORDER BY completedAt DESC""")
     fun observeSomedayCompletedWithItems(startOfDay: String): Flow<List<TaskWithChecklistItems>>
 

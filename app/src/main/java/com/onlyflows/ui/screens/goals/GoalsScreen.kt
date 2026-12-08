@@ -48,12 +48,19 @@ fun GoalsScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    if (state.showAddGoal) {
+    // A template only pre-fills the form: the user still names the goal and checks the target
+    var template by remember { mutableStateOf<Triple<String, GoalFrequency, Int>?>(null) }
+    if (state.showAddGoal || template != null) {
+        val t = template
         AddGoalSheet(
             onConfirm = { title, frequency, target, color, emoji, deadline, tags ->
                 viewModel.onEvent(GoalsEvent.AddGoal(title, frequency, target, color, emoji, deadline, tags))
+                template = null
             },
-            onDismiss = { viewModel.onEvent(GoalsEvent.HideAddGoal) },
+            onDismiss = { viewModel.onEvent(GoalsEvent.HideAddGoal); template = null },
+            initialEmoji       = t?.first ?: "🎯",
+            initialFrequency   = t?.second ?: GoalFrequency.ONCE,
+            initialTargetCount = t?.third ?: 1,
         )
     }
 
@@ -92,7 +99,7 @@ fun GoalsScreen(
             )
         },
         floatingActionButton = {
-            FlowFab(onClick = { viewModel.onEvent(GoalsEvent.ShowAddGoal) })
+            FlowFab(onClick = { viewModel.onEvent(GoalsEvent.ShowAddGoal) }, contentDescription = "New goal")
         },
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
@@ -100,9 +107,7 @@ fun GoalsScreen(
             GoalsEmptyState(
                 modifier = Modifier.padding(padding),
                 onNewGoal = { viewModel.onEvent(GoalsEvent.ShowAddGoal) },
-                onTemplate = { emoji, title, freq, target, color ->
-                    viewModel.onEvent(GoalsEvent.AddGoal(title, freq, target, color, emoji, null, emptyList()))
-                },
+                onTemplate = { emoji, _, freq, target, _ -> template = Triple(emoji, freq, target) },
             )
         } else {
             Column(modifier = Modifier.fillMaxSize().padding(padding)) {
@@ -413,7 +418,11 @@ private fun GoalsEmptyState(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable {
-                            onTemplate(emoji, title, GoalFrequency.MONTHLY, 5, "#4A90D9")
+                            when (title) {
+                                "Ship a project" -> onTemplate(emoji, title, GoalFrequency.ONCE, 1, "#4A90D9")
+                                "Build a habit"  -> onTemplate(emoji, title, GoalFrequency.DAILY, 1, "#4A90D9")
+                                else             -> onTemplate(emoji, title, GoalFrequency.MONTHLY, 5, "#4A90D9")
+                            }
                         }
                         .padding(vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,

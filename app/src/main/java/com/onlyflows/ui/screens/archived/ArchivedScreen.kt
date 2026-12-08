@@ -35,7 +35,7 @@ fun ArchivedScreen(
             LargeTopAppBar(
                 title = {
                     Text(
-                        "Archived",
+                        "Archived lists",
                         style      = MaterialTheme.typography.displayLarge,
                         fontWeight = FontWeight.Bold,
                     )

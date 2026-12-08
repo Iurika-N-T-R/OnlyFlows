@@ -214,6 +214,14 @@ fun TaskDetailScreen(
                             onDismissRequest = { showMoreMenu = false },
                         ) {
                             DropdownMenuItem(
+                                text    = { Text("Duplicate") },
+                                onClick = {
+                                    showMoreMenu = false
+                                    viewModel.onEvent(TaskDetailEvent.Duplicate)
+                                },
+                                leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null) },
+                            )
+                            DropdownMenuItem(
                                 text    = { Text("Convert to Project") },
                                 onClick = {
                                     showMoreMenu = false
@@ -462,15 +470,22 @@ fun TaskDetailScreen(
                         val timePat = if (use24h) "HH:mm" else "hh:mm a"
                         SectionCard {
                             MetaSubheader("TIMELINE")
-                            val whenValue = when (task.scheduledGroup) { TaskGroup.TODAY -> "Today"; TaskGroup.THIS_EVENING -> "This Evening"; TaskGroup.SOMEDAY -> "Someday"; TaskGroup.ANYTIME -> "Anytime"; null -> "–" }
-                            MetaRow(icon = Icons.Outlined.WbSunny, label = "When", value = whenValue, valueColor = if (task.scheduledGroup == null) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f) else null, onClick = { viewModel.onEvent(TaskDetailEvent.ShowWhenPicker) })
+                            val whenValue = when (task.scheduledGroup) {
+                                TaskGroup.TODAY -> "Today"; TaskGroup.THIS_EVENING -> "This Evening"; TaskGroup.SOMEDAY -> "Someday"; TaskGroup.ANYTIME -> "Anytime"
+                                null -> task.startDate?.let { d ->
+                                    if (d == java.time.LocalDate.now().plusDays(1)) "Tomorrow"
+                                    else d.format(DateTimeFormatter.ofPattern("EEE d MMM", java.util.Locale.getDefault()))
+                                } ?: "–"
+                            }
+                            val whenEmpty = task.scheduledGroup == null && task.startDate == null
+                            MetaRow(icon = Icons.Outlined.WbSunny, label = "When", value = whenValue, valueColor = if (whenEmpty) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f) else null, onClick = { viewModel.onEvent(TaskDetailEvent.ShowWhenPicker) })
                             HorizontalDivider(modifier = Modifier.padding(start = 52.dp), color = MaterialTheme.colorScheme.outlineVariant, thickness = 0.5.dp)
-                            // Start Date
-                            if (task.startDate != null) {
+                            // Start Date — only when "When" shows a bucket; otherwise "When" already shows this date
+                            if (task.startDate != null && task.scheduledGroup != null) {
                                 MetaRow(
                                     icon  = Icons.Outlined.PlayArrow,
                                     label = "Start Date",
-                                    value = task.startDate.format(DateTimeFormatter.ofPattern("EEE, d MMM")) +
+                                    value = task.startDate.format(DateTimeFormatter.ofPattern("EEE d MMM")) +
                                         (task.startTime?.let { " · " + it.format(DateTimeFormatter.ofPattern("HH:mm")) } ?: ""),
                                     onClick = { viewModel.onEvent(TaskDetailEvent.ShowStartDatePicker) },
                                 )
@@ -481,7 +496,7 @@ fun TaskDetailScreen(
                                 icon = Icons.Outlined.CalendarToday, label = "Deadline",
                                 value = task.dueDate?.let { date ->
                                     val days = ChronoUnit.DAYS.between(LocalDate.now(), date).toInt()
-                                    val formatted = date.format(DateTimeFormatter.ofPattern("EEE, d MMM"))
+                                    val formatted = date.format(DateTimeFormatter.ofPattern("EEE d MMM"))
                                     val tp = task.dueTime?.let { t -> val tf = t.format(DateTimeFormatter.ofPattern(timePat)); task.endTime?.let { e -> " · $tf → ${e.format(DateTimeFormatter.ofPattern(timePat))}" } ?: " · $tf" } ?: ""
                                     when { days < 0 -> "$formatted$tp · Overdue"; days == 0 -> "$formatted$tp · Today"; else -> "$formatted$tp" }
                                 },
@@ -732,7 +747,7 @@ fun TaskDetailScreen(
                                         }
                                     }),
                                     decorationBox = { inner ->
-                                        if (newSection.isEmpty()) Text("Add section", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f))
+                                        if (newSection.isEmpty()) Text("Add section", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         inner()
                                     },
                                     singleLine = true,
@@ -841,6 +856,7 @@ fun TaskDetailScreen(
             title    = "Impact",
             options  = listOf(
                 Triple(TaskImpact.HIGH, "High", Color(0xFFDC3545)),
+                Triple(TaskImpact.MEDIUM, "Medium", Color(0xFFF59E0B)),
                 Triple(TaskImpact.LOW,  "Low",  Color(0xFF4A90D9)),
                 Triple(TaskImpact.NONE, "None", MaterialTheme.colorScheme.onSurfaceVariant),
             ),
@@ -855,6 +871,11 @@ fun TaskDetailScreen(
         WhenPickerSheet(
             current  = task.scheduledGroup,
             onSelect = { viewModel.onEvent(TaskDetailEvent.SetScheduledGroup(it)) },
+            onTomorrow = { viewModel.onEvent(TaskDetailEvent.SetWhenDate(java.time.LocalDate.now().plusDays(1))) },
+            onPickDate = {
+                viewModel.onEvent(TaskDetailEvent.HideWhenPicker)
+                viewModel.onEvent(TaskDetailEvent.ShowStartDatePicker)
+            },
             onDismiss = { viewModel.onEvent(TaskDetailEvent.HideWhenPicker) },
         )
     }
@@ -908,6 +929,7 @@ fun TaskDetailScreen(
     if (state.showReminderPicker) {
         ReminderPickerSheet(
             taskDueDate = task.dueDate,
+            taskDueTime = task.dueTime,
             onApply     = { at, locId, recType -> viewModel.onEvent(TaskDetailEvent.AddReminder(at, locId, recType)) },
             onDismiss   = { viewModel.onEvent(TaskDetailEvent.HideReminderPicker) },
         )
@@ -946,6 +968,8 @@ fun TaskDetailScreen(
             count       = 1,
             projects    = state.projects,
             hiddenGroup = null,
+            currentProjectId = task.projectId,
+            showInbox   = task.projectId != null,
             onConfirm   = { group, projectId, sectionId ->
                 viewModel.onEvent(TaskDetailEvent.MoveTask(group, projectId, sectionId))
             },
@@ -1007,7 +1031,7 @@ private fun RemindersMetaSection(
     onDelete: (id: String) -> Unit,
 ) {
     val use24h = com.onlyflows.ui.theme.LocalUse24hFormat.current
-    val fmt = DateTimeFormatter.ofPattern(if (use24h) "EEE, d MMM · HH:mm" else "EEE, d MMM · hh:mm a")
+    val fmt = DateTimeFormatter.ofPattern(if (use24h) "EEE d MMM · HH:mm" else "EEE d MMM · hh:mm a")
     val context = androidx.compose.ui.platform.LocalContext.current
     val container = (context.applicationContext as com.onlyflows.OnlyFlowsApp).container
     val savedLocations by container.savedLocationRepository.observeAll()
@@ -1026,7 +1050,7 @@ private fun RemindersMetaSection(
                 Icon(Icons.Outlined.NotificationsNone, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(14.dp))
                 Text("Reminder", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.size(16.dp))
+                Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(16.dp))
             }
         } else {
             reminders.forEachIndexed { idx, reminder ->
@@ -1103,7 +1127,7 @@ private fun AttachmentsMetaSection(
                 Icon(Icons.Outlined.Attachment, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(14.dp))
                 Text("Attachments", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.size(16.dp))
+                Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(16.dp))
             }
         } else {
             attachments.forEachIndexed { idx, att ->
@@ -1202,8 +1226,8 @@ private val priorityLabel: (TaskPriority) -> String = { when (it) { TaskPriority
 private val priorityColor: (TaskPriority, Color) -> Color = { p, dim -> when (p) { TaskPriority.HIGH -> Color(0xFFDC3545); TaskPriority.MEDIUM -> Color(0xFFFF8800); TaskPriority.LOW -> Color(0xFF4A90D9); TaskPriority.NONE -> dim } }
 private val difficultyLabel: (TaskDifficulty) -> String = { when (it) { TaskDifficulty.HARD -> "Hard"; TaskDifficulty.MEDIUM -> "Medium"; TaskDifficulty.EASY -> "Easy"; TaskDifficulty.NONE -> "–" } }
 private val difficultyColor: (TaskDifficulty, Color) -> Color = { d, dim -> when (d) { TaskDifficulty.HARD -> Color(0xFFDC3545); TaskDifficulty.MEDIUM -> Color(0xFFFF8800); TaskDifficulty.EASY -> Color(0xFF4A90D9); TaskDifficulty.NONE -> dim } }
-private val impactLabel: (TaskImpact) -> String = { when (it) { TaskImpact.HIGH -> "High"; TaskImpact.LOW -> "Low"; TaskImpact.NONE -> "–" } }
-private val impactColor: (TaskImpact, Color) -> Color = { i, dim -> when (i) { TaskImpact.HIGH -> Color(0xFFDC3545); TaskImpact.LOW -> Color(0xFF4A90D9); TaskImpact.NONE -> dim } }
+private val impactLabel: (TaskImpact) -> String = { when (it) { TaskImpact.HIGH -> "High"; TaskImpact.MEDIUM -> "Medium"; TaskImpact.LOW -> "Low"; TaskImpact.NONE -> "–" } }
+private val impactColor: (TaskImpact, Color) -> Color = { i, dim -> when (i) { TaskImpact.HIGH -> Color(0xFFDC3545); TaskImpact.MEDIUM -> Color(0xFFF59E0B); TaskImpact.LOW -> Color(0xFF4A90D9); TaskImpact.NONE -> dim } }
 
 @Composable
 private fun <T> StrategyMetaRow(
@@ -1267,7 +1291,7 @@ private fun MetaRow(
         Spacer(Modifier.width(4.dp))
         Icon(
             Icons.Outlined.ChevronRight, null,
-            tint     = MaterialTheme.colorScheme.outlineVariant,
+            tint     = MaterialTheme.colorScheme.outline,
             modifier = Modifier.size(16.dp),
         )
     }
@@ -1292,27 +1316,31 @@ private fun TagsRow(tags: List<Tag>) {
 @Composable
 private fun ChecklistAddItemRow(onAdd: (String) -> Unit) {
     var text by remember { mutableStateOf("") }
+    // Keeps the field (and keyboard) active after each item so several can be typed in a row
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    var refocus by remember { mutableStateOf(0) }
+    LaunchedEffect(refocus) { if (refocus > 0) runCatching { focus.requestFocus() } }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
     ) {
-        Box(modifier = Modifier.size(18.dp).clip(CircleShape).border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), CircleShape))
+        Box(modifier = Modifier.size(18.dp).clip(CircleShape).border(1.dp, MaterialTheme.colorScheme.outline, CircleShape))
         Spacer(Modifier.width(14.dp))
         BasicTextField(
             value         = text,
             onValueChange = { text = it },
             textStyle     = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
             cursorBrush   = SolidColor(MaterialTheme.colorScheme.primary),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = {
-                if (text.isNotBlank()) { onAdd(text); text = "" }
+            keyboardOptions = KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
+            keyboardActions = KeyboardActions(onNext = {
+                if (text.isNotBlank()) { onAdd(text.trim()); text = ""; refocus++ }
             }),
             decorationBox = { inner ->
-                if (text.isEmpty()) Text("New item", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f))
+                if (text.isEmpty()) Text("New item", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 inner()
             },
             singleLine = true,
-            modifier   = Modifier.weight(1f),
+            modifier   = Modifier.weight(1f).focusRequester(focus),
         )
     }
 }
@@ -1432,6 +1460,7 @@ private fun ChecklistItemDateSheet(
     val reminderFmt = DateTimeFormatter.ofPattern("d MMM yyyy · HH:mm")
 
     ModalBottomSheet(
+        sheetState       = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
         onDismissRequest = onDismiss,
         containerColor   = MaterialTheme.colorScheme.surface,
     ) {
@@ -1601,6 +1630,7 @@ private fun DependencyPickerSheet(
     }
 
     ModalBottomSheet(
+        sheetState       = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
         onDismissRequest = onDismiss,
         containerColor   = MaterialTheme.colorScheme.surface,
     ) {
@@ -1725,7 +1755,7 @@ private fun <T> EnumPickerSheet(
     onSelect: (T) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
+    ModalBottomSheet(sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true), onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
         Column(
             modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 16.dp)
         ) {
@@ -1753,9 +1783,12 @@ private fun <T> EnumPickerSheet(
 private fun WhenPickerSheet(
     current: TaskGroup?,
     onSelect: (TaskGroup?) -> Unit,
+    onTomorrow: () -> Unit,
+    onPickDate: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     ModalBottomSheet(
+        sheetState       = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
         onDismissRequest = onDismiss,
         containerColor   = MaterialTheme.colorScheme.surface,
     ) {
@@ -1785,6 +1818,20 @@ private fun WhenPickerSheet(
                 label    = "This Evening",
                 selected = current == TaskGroup.THIS_EVENING,
                 onClick  = { onSelect(TaskGroup.THIS_EVENING) },
+            )
+            WhenOption(
+                icon     = Icons.Outlined.WbSunny,
+                iconTint = Color(0xFFF59E0B),
+                label    = "Tomorrow",
+                selected = false,
+                onClick  = onTomorrow,
+            )
+            WhenOption(
+                icon     = Icons.Outlined.CalendarMonth,
+                iconTint = MaterialTheme.colorScheme.primary,
+                label    = "Pick a date…",
+                selected = false,
+                onClick  = onPickDate,
             )
             WhenOption(
                 icon     = Icons.Outlined.Layers,
@@ -1889,7 +1936,7 @@ private fun RecurrencePickerSheet(
 
     val types = RecurrenceType.entries
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
+    ModalBottomSheet(sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true), onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
         val scrollState = rememberScrollState()
         Column(
             modifier = Modifier
@@ -2004,7 +2051,7 @@ private fun RecurrencePickerSheet(
                 Spacer(Modifier.height(12.dp))
                 Text("End recurrence", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(6.dp))
-                listOf("never" to "Jamais", "date" to "Par date", "count" to "Par compte").forEach { (mode, label) ->
+                listOf("never" to "Never", "date" to "On a date", "count" to "After a number of times").forEach { (mode, label) ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
@@ -2052,7 +2099,7 @@ private fun RecurrencePickerSheet(
 
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { onApply(null); onDismiss() }, modifier = Modifier.weight(1f)) { Text("Effacer") }
+                OutlinedButton(onClick = { onApply(null); onDismiss() }, modifier = Modifier.weight(1f)) { Text("Clear") }
                 Button(
                     onClick = {
                         if (enabled) {
@@ -2071,7 +2118,7 @@ private fun RecurrencePickerSheet(
                         onDismiss()
                     },
                     modifier = Modifier.weight(1f),
-                ) { Text("Appliquer") }
+                ) { Text("Apply") }
             }
             Spacer(Modifier.height(8.dp))
         }
@@ -2109,6 +2156,8 @@ private fun RecurrencePickerSheet(
 fun ReminderPickerSheet(
     taskDueDate: LocalDate?,
     onApply: (LocalDateTime, String?, com.onlyflows.domain.model.ReminderRecurrence) -> Unit,
+    /** When the task is due at a time, "On the due date" fires then rather than at the preset hour. */
+    taskDueTime: java.time.LocalTime? = null,
     onDismiss: () -> Unit,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -2254,7 +2303,7 @@ fun ReminderPickerSheet(
             // from the due date, so the labels now say so.
             val presetSuffix = " · %02d:%02d".format(presetHour, presetMinute)
             val dueDateTemplates = listOf(
-                Triple("On the due date$presetSuffix",   Icons.Outlined.Today,            0L),
+                Triple("On the due date" + (taskDueTime?.let { " · %02d:%02d".format(it.hour, it.minute) } ?: presetSuffix), Icons.Outlined.Today, 0L),
                 Triple("1 day before due$presetSuffix",  Icons.Outlined.EventAvailable,   1L),
                 Triple("2 days before due$presetSuffix", Icons.Outlined.EventAvailable,   2L),
                 Triple("1 week before due$presetSuffix", Icons.Outlined.DateRange,        7L),
@@ -2267,7 +2316,8 @@ fun ReminderPickerSheet(
                     label    = label,
                     sublabel = if (targetDate == null) "No due date" else null,
                     onClick  = if (targetDate != null) ({
-                        onApply(targetDate.atTime(presetHour, presetMinute), null, com.onlyflows.domain.model.ReminderRecurrence.NONE)
+                        val at = if (daysBefore == 0L && taskDueTime != null) targetDate.atTime(taskDueTime) else targetDate.atTime(presetHour, presetMinute)
+                        onApply(at, null, com.onlyflows.domain.model.ReminderRecurrence.NONE)
                         onDismiss()
                     }) else ({}),
                 )

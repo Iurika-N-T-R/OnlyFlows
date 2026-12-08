@@ -29,7 +29,7 @@ sealed interface GoalDetailEvent {
     data class SetComment(val text: String) : GoalDetailEvent
     data object ShowAddLog : GoalDetailEvent
     data object HideAddLog : GoalDetailEvent
-    data class AddLog(val label: String, val note: String, val tags: List<String>) : GoalDetailEvent
+    data class AddLog(val label: String, val note: String, val tags: List<String>, val amount: Int = 1) : GoalDetailEvent
     data class DeleteLog(val logId: String) : GoalDetailEvent
     data class ToggleStar(val logId: String, val starred: Boolean) : GoalDetailEvent
     data object ShowEditGoal : GoalDetailEvent
@@ -92,6 +92,13 @@ class GoalDetailViewModel(
                             tags   = event.tags,
                         )
                     )
+                    // An entry is progress: it moves the counter like ticking a linked task does
+                    val goal = uiState.value.goal ?: return@launch
+                    if (event.amount > 0) {
+                        val next = (goal.currentCount + event.amount).coerceAtMost(goal.targetCount)
+                        goalRepo.setProgress(goalId, next)
+                        if (next >= goal.targetCount) goalRepo.setCompleted(goalId, true)
+                    }
                 }
             }
             is GoalDetailEvent.DeleteLog -> viewModelScope.launch { logRepo.softDelete(event.logId) }

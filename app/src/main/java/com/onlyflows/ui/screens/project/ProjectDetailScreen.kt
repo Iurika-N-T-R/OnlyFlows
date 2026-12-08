@@ -43,6 +43,7 @@ import androidx.compose.material.icons.outlined.DragIndicator
 import androidx.compose.material.icons.outlined.Label
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material3.*
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -169,6 +170,8 @@ fun ProjectDetailScreen(
         LocalConfiguration.current.screenWidthDp >= 600 -> 3
         else                                            -> 2
     }
+    /** "archive" or "delete" while its confirmation is open. */
+    var confirmProjectAction by remember { mutableStateOf<String?>(null) }
     val project = state.project
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val listState = rememberLazyListState()
@@ -265,7 +268,8 @@ fun ProjectDetailScreen(
                     if (project != null) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(bottom = 4.dp),
+                            // end padding: the large bar's title slot runs to the screen edge
+                            modifier = Modifier.padding(bottom = 4.dp, end = 16.dp),
                         ) {
                             if (project.type == ProjectType.LIST && project.iconEmoji.isNotBlank()) {
                                 ProjectGlyph(value = project.iconEmoji, tint = projectColor, size = 24.dp, emojiSize = 22.sp)
@@ -340,6 +344,14 @@ fun ProjectDetailScreen(
                                 text    = { Text(if (state.hideCompleted) "Show completed" else "Hide completed") },
                                 onClick = { showProjectMenu = false; viewModel.onEvent(ProjectDetailEvent.ToggleHideCompleted) },
                             )
+                            DropdownMenuItem(
+                                text    = { Text("Archive") },
+                                onClick = { showProjectMenu = false; confirmProjectAction = "archive" },
+                            )
+                            DropdownMenuItem(
+                                text    = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                                onClick = { showProjectMenu = false; confirmProjectAction = "delete" },
+                            )
                             if (project != null && project.type != ProjectType.PROJECT) {
                                 val isNotes = project.type == ProjectType.NOTE
                                 HorizontalDivider()
@@ -382,6 +394,9 @@ fun ProjectDetailScreen(
                 onDelete      = { viewModel.onEvent(ProjectDetailEvent.DeleteSelected(state.selectedTaskIds)) },
                 onArchive     = { viewModel.onEvent(ProjectDetailEvent.ArchiveSelected(state.selectedTaskIds)) },
                 onMore        = { viewModel.onEvent(ProjectDetailEvent.ShowBulkMore) },
+                onClear       = { viewModel.onEvent(ProjectDetailEvent.ClearSelection) },
+                onSelectAll   = { (state.tasksBySection.values.flatten().filter { !it.isCompleted }).map { it.id }.filter { it !in state.selectedTaskIds }.forEach { viewModel.onEvent(ProjectDetailEvent.ToggleSelect(it)) } },
+                allSelected   = (state.tasksBySection.values.flatten().filter { !it.isCompleted }).all { it.id in state.selectedTaskIds },
             )
         },
         containerColor = MaterialTheme.colorScheme.background,
@@ -502,7 +517,8 @@ fun ProjectDetailScreen(
         // ── Notes tab — masonry grid (NOTE type) ──────────────────────────────
         1 -> if (isNoteType) {
             if (!state.isLoading && state.notes.isEmpty() && state.childLists.isEmpty()) {
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                // Same place as the other empty states (near the top), not the middle of a tall screen
+                Box(contentAlignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize().padding(top = 96.dp)) {
                     EmptyState(
                         emoji    = "📝",
                         title    = "No notes",
@@ -630,7 +646,9 @@ fun ProjectDetailScreen(
             }
 
             // Empty state when there is nothing at all
-            if (!state.isLoading && !hasOwnItems && !(hasChildGrid && state.childLists.isNotEmpty())) {
+            // (sections count as content: once the user made one, a big "No tasks" above it is noise)
+            if (!state.isLoading && !hasOwnItems && !(hasChildGrid && state.childLists.isNotEmpty())
+                && project?.sections.isNullOrEmpty()) {
                 item(key = "empty_state") {
                     Box(
                         contentAlignment = Alignment.Center,
@@ -919,6 +937,8 @@ fun ProjectDetailScreen(
         val reminderCtx = LocalContext.current.applicationContext
         AddTaskSheet(
             tags          = state.tags,
+            intoProjectId = state.project?.id,
+            intoSectionId = state.addTaskSectionId,
             onAdd         = { id, title, note, group, dueDate, dueTime, endTime, priority, _, _, checklistItems, tagIds ->
                 viewModel.onEvent(ProjectDetailEvent.AddTask(id, title, note, state.addTaskSectionId, priority, checklistItems, group, dueDate, dueTime, endTime, tagIds))
             },
@@ -929,6 +949,38 @@ fun ProjectDetailScreen(
                     com.onlyflows.data.notifications.ReminderCreator.attach(reminderCtx, id, at, locId, rec)
                 }
             },
+        )
+    }
+
+    confirmProjectAction?.let { action ->
+        val deleting = action == "delete"
+        AlertDialog(
+            onDismissRequest = { confirmProjectAction = null },
+            title = { Text(if (deleting) "Delete \"${project?.title.orEmpty()}\"?" else "Archive \"${project?.title.orEmpty()}\"?") },
+            text  = {
+                Text(
+                    if (deleting) "The list and all its tasks are deleted. This cannot be undone."
+                    else "It leaves the sidebar and its tasks are hidden. You can restore it from Archived lists."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmProjectAction = null
+                    viewModel.onEvent(if (deleting) ProjectDetailEvent.DeleteProject else ProjectDetailEvent.Archive)
+                    onBack()
+                }) { Text(if (deleting) "Delete" else "Archive", color = if (deleting) MaterialTheme.colorScheme.error else Color.Unspecified) }
+            },
+            dismissButton = { TextButton(onClick = { confirmProjectAction = null }) { Text("Cancel") } },
+        )
+    }
+
+    if (state.askMarkDone) {
+        AlertDialog(
+            onDismissRequest = { viewModel.onEvent(ProjectDetailEvent.AnswerMarkDone(false)) },
+            title = { Text("All tasks done") },
+            text  = { Text("Mark \"${project?.title.orEmpty()}\" as done?") },
+            confirmButton = { TextButton(onClick = { viewModel.onEvent(ProjectDetailEvent.AnswerMarkDone(true)) }) { Text("Mark done") } },
+            dismissButton = { TextButton(onClick = { viewModel.onEvent(ProjectDetailEvent.AnswerMarkDone(false)) }) { Text("Not yet") } },
         )
     }
 
@@ -944,6 +996,11 @@ fun ProjectDetailScreen(
                     onValueChange = { childTitle = it },
                     singleLine    = true,
                     placeholder   = { Text(word.replaceFirstChar { it.uppercase() } + " name") },
+                    keyboardOptions = com.onlyflows.ui.components.DoneKeyboard,
+                    keyboardActions = com.onlyflows.ui.components.doneActions {
+                        if (childTitle.isNotBlank()) { viewModel.onEvent(ProjectDetailEvent.CreateChildList(childTitle.trim())); showNewChild = false }
+                    },
+                    modifier      = Modifier.focusRequester(com.onlyflows.ui.components.rememberAutoFocus()),
                 )
             },
             confirmButton = {
@@ -967,6 +1024,11 @@ fun ProjectDetailScreen(
                     onValueChange = { sectionName = it },
                     label         = { Text("Section name") },
                     singleLine    = true,
+                    keyboardOptions = com.onlyflows.ui.components.DoneKeyboard,
+                    keyboardActions = com.onlyflows.ui.components.doneActions {
+                        if (sectionName.isNotBlank()) { viewModel.onEvent(ProjectDetailEvent.AddSection(sectionName.trim())); showAddSection = false }
+                    },
+                    modifier      = Modifier.focusRequester(com.onlyflows.ui.components.rememberAutoFocus()),
                 )
             },
             confirmButton = {
@@ -1353,7 +1415,7 @@ private fun ProjectEditSheet(
     var iconEmoji   by remember(project.id) { mutableStateOf(project.iconEmoji) }
     var showDatePicker by remember { mutableStateOf(false) }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
+    ModalBottomSheet(sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true), onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1456,7 +1518,7 @@ private fun ProjectEditSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(6.dp))
-            val dateFmt = remember { DateTimeFormatter.ofPattern("MMM d, yyyy") }
+            val dateFmt = remember { DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM) }
             Text(
                 "Created:  ${project.createdAt.format(dateFmt)}",
                 style = MaterialTheme.typography.bodySmall,
@@ -1572,6 +1634,7 @@ private fun SectionMenuHeader(
 ) {
     var menuExpanded  by remember { mutableStateOf(false) }
     var showRenameDialog by remember { mutableStateOf(false) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
 
     SectionHeader(
         title            = section.title,
@@ -1595,11 +1658,25 @@ private fun SectionMenuHeader(
                 )
                 DropdownMenuItem(
                     text    = { Text("Delete", color = MaterialTheme.colorScheme.error) },
-                    onClick = { menuExpanded = false; onDelete() },
+                    onClick = { menuExpanded = false; showDeleteDialog = true },
                 )
             }
         },
     )
+
+    if (showDeleteDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteDialog = false },
+            title   = { Text("Delete section?") },
+            text    = { Text("\"${section.title}\" will be removed. Its tasks go to the Trash, where you can restore them.") },
+            confirmButton = {
+                TextButton(onClick = { showDeleteDialog = false; onDelete() }) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { showDeleteDialog = false }) { Text("Cancel") } },
+        )
+    }
 
     if (showRenameDialog) {
         var draft by remember { mutableStateOf(section.title) }
@@ -1612,7 +1689,9 @@ private fun SectionMenuHeader(
                     onValueChange = { draft = it },
                     singleLine    = true,
                     label         = { Text("Section name") },
-                    modifier      = Modifier.fillMaxWidth(),
+                    keyboardOptions = com.onlyflows.ui.components.DoneKeyboard,
+                    keyboardActions = com.onlyflows.ui.components.doneActions { showRenameDialog = false; if (draft.isNotBlank()) onRename(draft) },
+                    modifier      = Modifier.fillMaxWidth().focusRequester(com.onlyflows.ui.components.rememberAutoFocus()),
                 )
             },
             confirmButton = {

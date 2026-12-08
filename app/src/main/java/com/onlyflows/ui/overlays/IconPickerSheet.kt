@@ -42,6 +42,7 @@ fun IconPickerSheet(
     var query by remember { mutableStateOf("") }
 
     ModalBottomSheet(
+        sheetState       = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
         onDismissRequest = onDismiss,
         containerColor   = MaterialTheme.colorScheme.surface,
         shape            = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),

@@ -74,7 +74,7 @@ data class ActionLog(
 enum class TaskGroup { TODAY, THIS_EVENING, SOMEDAY, ANYTIME }
 enum class TaskPriority { NONE, LOW, MEDIUM, HIGH }
 enum class TaskDifficulty { NONE, EASY, MEDIUM, HARD }
-enum class TaskImpact { NONE, LOW, HIGH }
+enum class TaskImpact { NONE, LOW, MEDIUM, HIGH } // stored by name: adding values is safe
 
 @Immutable
 @Parcelize

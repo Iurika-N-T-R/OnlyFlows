@@ -1,5 +1,6 @@
 package com.onlyflows.ui.screens.logbook
 
+import com.onlyflows.ui.components.statusLabel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -74,9 +75,35 @@ class LogbookViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
 
-        actionLogRepo.observeAll()
+        // The log stores ids for some entries (and raw enum names): show names people recognise
+        combine(
+            actionLogRepo.observeAll(),
+            projectRepo.observeAllItems(),
+            projectRepo.observeArchived(),
+            taskRepo.observeAll(),
+        ) { entries, active, archived, tasks ->
+            val names = HashMap<String, String>()
+            (active + archived).forEach { p -> names[p.id] = p.title; p.sections.forEach { names[it.id] = it.title } }
+            tasks.forEach { names[it.id] = it.title }
+            entries.map { e -> e.copy(label = readable(e.label, names), extra = e.extra?.let { readable(it, names) }) }
+        }
             .onEach { entries -> _uiState.update { it.copy(journalEntries = entries) } }
             .launchIn(viewModelScope)
+    }
+
+    private fun readable(value: String, names: Map<String, String>): String {
+        names[value]?.let { return it }
+        runCatching { com.onlyflows.domain.model.ProjectStatus.valueOf(value) }.getOrNull()?.let {
+            return it.statusLabel
+        }
+        return when {
+            value == "inbox"                -> "Inbox"
+            value.startsWith("project_")    -> "a deleted list"
+            value.startsWith("section_")    -> "a deleted section"
+            value.startsWith("task_")       -> "a deleted task"
+            Regex("\\d+s").matches(value)   -> value.dropLast(1).toLong().let { s -> if (s < 60) "${s}s" else "${s / 60} min" }
+            else                            -> value
+        }
     }
 
     fun selectTab(index: Int) {

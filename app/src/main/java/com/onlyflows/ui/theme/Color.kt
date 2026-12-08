@@ -32,7 +32,7 @@ val SurfaceDimLight              = Color(0xFFE0E0E0)
 
 val OnSurfaceLight          = Color(0xFF1A1A1A)
 val OnSurfaceVariantLight   = Color(0xFF6B7280)
-val OutlineLight            = Color(0xFFE5E7EB)
+val OutlineLight            = Color(0xFF9CA3AF) // M3 "outline": borders and off-state switches must stay visible
 val OutlineVariantLight     = Color(0xFFF3F4F6)
 
 // ── Dark theme surfaces ───────────────────────────────────────────────────────
@@ -49,7 +49,7 @@ val ModalDark               = Color(0xFF1E2635)
 
 val OnSurfaceDark           = Color(0xFFF0F4F8)
 val OnSurfaceVariantDark    = Color(0xFF8B9BB4)
-val OutlineDark             = Color(0xFF2A3448)
+val OutlineDark             = Color(0xFF5B6678)
 val OutlineVariantDark      = Color(0xFF232D3F)
 
 // ── Date badge ────────────────────────────────────────────────────────────────

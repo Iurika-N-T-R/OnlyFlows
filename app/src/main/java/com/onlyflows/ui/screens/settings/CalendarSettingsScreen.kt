@@ -107,10 +107,19 @@ fun CalendarSettingsScreen(
                     .padding(32.dp),
             ) {
                 Text(
-                    text  = "Calendar access is not granted. Enable it in app settings.",
+                    text  = "Calendar access is not granted. Allow it to see your events next to your tasks.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                Spacer(Modifier.height(12.dp))
+                Button(onClick = {
+                    // The system dialog may no longer show after a refusal: the app's settings page always works
+                    ctx.startActivity(
+                        android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                            .setData(android.net.Uri.fromParts("package", ctx.packageName, null))
+                    )
+                }) { Text("Open app settings") }
             }
             return@Scaffold
         }

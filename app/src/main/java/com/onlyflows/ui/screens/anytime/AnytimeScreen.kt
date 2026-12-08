@@ -139,6 +139,9 @@ fun AnytimeScreen(
                 onMove   = { viewModel.onEvent(AnytimeEvent.ShowMoveSheet) },
                 onDelete = { viewModel.onEvent(AnytimeEvent.DeleteSelected(state.selectedTaskIds)) },
                 onMore   = { viewModel.onEvent(AnytimeEvent.ShowBulkMore) },
+                onClear       = { viewModel.onEvent(AnytimeEvent.ClearSelection) },
+                onSelectAll   = { (state.tasks).map { it.id }.filter { it !in state.selectedTaskIds }.forEach { viewModel.onEvent(AnytimeEvent.ToggleSelect(it)) } },
+                allSelected   = (state.tasks).all { it.id in state.selectedTaskIds },
             )
         },
         snackbarHost   = { SnackbarHost(snackbarHostState) },
@@ -155,7 +158,8 @@ fun AnytimeScreen(
             if (!isSelectionMode && (state.tags.isNotEmpty() || state.completedTasks.isNotEmpty())) {
                 item(key = "filter_bar") {
                     TaskFilterBar(
-                        availableTags        = state.tags,
+                        // Only tags some task here wears: a chip that can only empty the list is noise
+                        availableTags        = state.tags.filter { t -> t.id in state.activeTagFilter || state.tasks.any { t.id in it.tagIds } },
                         activeTagFilter      = state.activeTagFilter,
                         activePriorityFilter = state.activePriorityFilter,
                         onToggleTag          = { viewModel.onEvent(AnytimeEvent.ToggleTagFilter(it)) },
@@ -176,7 +180,7 @@ fun AnytimeScreen(
                         EmptyState(
                             emoji    = "✨",
                             title    = "Anytime empty",
-                            subtitle = "Tasks with priority and no date appear here.",
+                            subtitle = "Project tasks without a date, and tasks you mark Anytime, appear here.",
                         )
                     }
                 }

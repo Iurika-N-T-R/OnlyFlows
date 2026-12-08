@@ -95,6 +95,8 @@ sealed interface TaskDetailEvent {
     data class UpdateNote(val note: String)                                  : TaskDetailEvent
     data class SetDueDate(val date: LocalDate?, val dueTime: LocalTime? = null, val endTime: LocalTime? = null) : TaskDetailEvent
     data class SetScheduledGroup(val group: TaskGroup?)                      : TaskDetailEvent
+    /** "When" set to a day: the task shows in Today from that date (start date), no bucket. */
+    data class SetWhenDate(val date: LocalDate)                              : TaskDetailEvent
     data class ToggleTag(val tagId: String)                                  : TaskDetailEvent
     data class CreateTag(val name: String)                                   : TaskDetailEvent
     data class DeleteTag(val tagId: String)                                  : TaskDetailEvent
@@ -116,6 +118,7 @@ sealed interface TaskDetailEvent {
     data object ShowImpactPicker                                             : TaskDetailEvent
     data object HideImpactPicker                                            : TaskDetailEvent
     data object Delete                                                       : TaskDetailEvent
+    data object Duplicate                                                    : TaskDetailEvent
     data class SetStartDate(val date: LocalDate?, val time: LocalTime? = null) : TaskDetailEvent
     data class SetRecurrence(val rule: RecurrenceRule?)                      : TaskDetailEvent
     data class AddReminder(
@@ -445,7 +448,7 @@ class TaskDetailViewModel(app: Application) : AndroidViewModel(app) {
                     if (event.date == null && task.startDate == null
                         && task.projectId == null && task.scheduledGroup == null) {
                         updated = updated.copy(
-                            scheduledGroup = if (task.priority != TaskPriority.NONE) TaskGroup.ANYTIME else TaskGroup.SOMEDAY
+                            scheduledGroup = TaskGroup.ANYTIME
                         )
                         AppLog.d("TaskDetailVM", "SetDueDate null→floating: assigned group=${updated.scheduledGroup}")
                     }
@@ -477,6 +480,12 @@ class TaskDetailViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 _uiState.update { it.copy(showWhenPicker = false) }
             }
+            is TaskDetailEvent.SetWhenDate -> {
+                viewModelScope.launch {
+                    taskRepo.update(task.copy(startDate = event.date, scheduledGroup = null, updatedAt = LocalDateTime.now()))
+                }
+                _uiState.update { it.copy(showWhenPicker = false) }
+            }
             is TaskDetailEvent.ToggleTag -> viewModelScope.launch {
                 val tagIds = task.tagIds.toMutableList()
                 if (event.tagId in tagIds) tagIds.remove(event.tagId) else tagIds.add(event.tagId)
@@ -488,6 +497,8 @@ class TaskDetailViewModel(app: Application) : AndroidViewModel(app) {
                     name = event.name,
                 )
                 tagRepo.insert(newTag)
+                // A tag made from a task is meant for that task
+                taskRepo.update(task.copy(tagIds = task.tagIds + newTag.id, updatedAt = LocalDateTime.now()))
             }
             is TaskDetailEvent.DeleteTag -> viewModelScope.launch {
                 tagRepo.delete(event.tagId)
@@ -516,10 +527,25 @@ class TaskDetailViewModel(app: Application) : AndroidViewModel(app) {
                     taskRepo.setCompleted(task.id, completing)
                 }
             }
+            TaskDetailEvent.Duplicate -> viewModelScope.launch {
+                // Same list, dates, tags and subtasks, not done, no history (timers, comments, reminders)
+                val now = LocalDateTime.now()
+                val copyId = java.util.UUID.randomUUID().toString()
+                taskRepo.insert(task.copy(
+                    id = copyId, title = task.title, isCompleted = false, completedAt = null,
+                    checklistItems = emptyList(), createdAt = now, updatedAt = now,
+                    hasReminders = false, hasAttachments = false, hasComments = false, hasTimeEntries = false,
+                ))
+                task.checklistItems.forEachIndexed { i, item ->
+                    taskRepo.addChecklistItem(item.copy(id = "cli_${System.currentTimeMillis()}_$i", taskId = copyId, isCompleted = false))
+                }
+                getApplication<OnlyFlowsApp>().offerUndo("\"${task.title}\" duplicated") { taskRepo.softDelete(copyId) }
+            }
             TaskDetailEvent.Delete -> viewModelScope.launch {
                 AppLog.d("TaskDetailVM", "delete: \"${task.title}\" id=${task.id}")
                 timeRepo.getActiveEntry(task.id)?.let { timeRepo.stopEntry(it.id) }
                 taskRepo.softDelete(task.id)
+                getApplication<OnlyFlowsApp>().offerUndo("\"${task.title}\" deleted") { taskRepo.restoreFromTrash(task.id) }
             }
             TaskDetailEvent.ShowDatePicker -> _uiState.update { it.copy(showDatePicker = true) }
             TaskDetailEvent.HideDatePicker -> _uiState.update { it.copy(showDatePicker = false) }
@@ -560,7 +586,7 @@ class TaskDetailViewModel(app: Application) : AndroidViewModel(app) {
                     if (event.date == null && task.dueDate == null
                         && task.projectId == null && task.scheduledGroup == null) {
                         updated = updated.copy(
-                            scheduledGroup = if (task.priority != TaskPriority.NONE) TaskGroup.ANYTIME else TaskGroup.SOMEDAY
+                            scheduledGroup = TaskGroup.ANYTIME
                         )
                         AppLog.d("TaskDetailVM", "SetStartDate null→floating: assigned group=${updated.scheduledGroup}")
                     }

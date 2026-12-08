@@ -74,7 +74,7 @@ fun TaskItem(
     projectName: String? = null,
     onToggleComplete: (String) -> Unit = {},
     onToggleChecklistItem: (itemId: String, completed: Boolean) -> Unit = { _, _ -> },
-    /** Opens the task detail editor. Click on the item body only folds/unfolds. */
+    /** Opens the task detail editor (tap on the row). The chevron folds/unfolds subtasks. */
     onEditClick: (String) -> Unit = {},
     onLongClick: (String) -> Unit = {},
     modifier: Modifier = Modifier,
@@ -103,8 +103,7 @@ fun TaskItem(
                 onClick = {
                     when {
                         isSelectionMode -> onLongClick(task.id)   // selection mode: click = toggle select
-                        hasExpandable   -> expanded = !expanded   // fold/unfold
-                        else            -> onEditClick(task.id)   // no extra content → edit
+                        else            -> onEditClick(task.id)   // a tap always opens the task; the chevron folds
                     }
                 },
                 // When drag is active (longPressDraggableHandle on the modifier), disable
@@ -137,7 +136,8 @@ fun TaskItem(
         } else {
             TaskCheckbox(
                 isCompleted = task.isCompleted,
-                isSelected  = isSelected,
+                // Selection shows on the right circle and the row tint; ticking here would read as "done"
+                isSelected  = false,
                 accentColor = checkboxColor,
                 onToggle    = { onToggleComplete(task.id) },
             )
@@ -260,22 +260,22 @@ fun TaskItem(
                     }
                 }
 
-                // Edit icon — only when expanded
-                if (expanded) {
+                // Fold/unfold the subtasks inline — its own target, so a tap on the row stays "open"
+                if (hasExpandable && !isSelectionMode) {
                     Spacer(Modifier.width(4.dp))
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .height(firstLineHeight)
-                            .width(26.dp)
+                            .width(32.dp)
                             .clip(RoundedCornerShape(6.dp))
-                            .clickable(onClick = { onEditClick(task.id) }),
+                            .clickable(onClick = { expanded = !expanded }),
                     ) {
                         Icon(
-                            imageVector        = Icons.Outlined.Edit,
-                            contentDescription = "Edit task",
-                            tint               = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
-                            modifier           = Modifier.size(14.dp),
+                            imageVector        = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                            contentDescription = if (expanded) "Hide subtasks" else "Show subtasks",
+                            tint               = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier           = Modifier.size(18.dp),
                         )
                     }
                 }
@@ -362,6 +362,7 @@ fun TaskItem(
                     if (task.impact != TaskImpact.NONE && !task.isCompleted) {
                         val impactTint = when (task.impact) {
                             TaskImpact.HIGH -> Color(0xFFDC3545)
+                            TaskImpact.MEDIUM -> Color(0xFFF59E0B)
                             TaskImpact.LOW  -> Color(0xFF4A90D9)
                             TaskImpact.NONE -> Color.Transparent
                         }
@@ -639,7 +640,9 @@ fun DateBadge(date: LocalDate, dueTime: java.time.LocalTime? = null, endTime: ja
     val dateText = when {
         daysUntil < 0  -> "Overdue"
         daysUntil == 0 -> "Today"
-        daysUntil <= 7 -> "${daysUntil}d"
+        daysUntil == 1 -> "Tomorrow"
+        // within a week the weekday reads better than "3d"
+        daysUntil <= 6 -> date.format(DateTimeFormatter.ofPattern("EEE"))
         else           -> date.format(DateTimeFormatter.ofPattern("d MMM"))
     }
     val use24h   = com.onlyflows.ui.theme.LocalUse24hFormat.current

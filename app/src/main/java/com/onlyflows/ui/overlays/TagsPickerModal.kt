@@ -29,7 +29,6 @@ import com.onlyflows.domain.model.Tag
 import com.onlyflows.ui.components.TagChip
 import com.onlyflows.ui.components.byFolder
 import com.onlyflows.ui.components.matching
-import com.onlyflows.ui.theme.ModalDark
 import com.onlyflows.ui.theme.OnlyFlowsTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -43,6 +42,9 @@ fun TagsPickerModal(
     onDeleteTag: (tagId: String) -> Unit = {},
 ) {
     var newTagName by remember { mutableStateOf("") }
+    // A deleted tag can linger in a task's ids (sync from another device): count only real ones
+    val liveSelected = selectedTagIds.filter { id -> allTags.any { it.id == id } }
+    var pendingDelete by remember { mutableStateOf<Tag?>(null) }
     var query      by remember { mutableStateOf("") }
     // Folders a user explicitly closed. Searching ignores this so no match stays hidden.
     var collapsedFolders by remember { mutableStateOf(setOf<String>()) }
@@ -51,9 +53,24 @@ fun TagsPickerModal(
     val folders     = remember(visibleTags) { visibleTags.byFolder() }
     val searching   = query.isNotBlank()
 
+    pendingDelete?.let { tag ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("Delete \"${tag.name}\"?") },
+            text  = { Text("The tag is removed from every task that has it. This cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = { onDeleteTag(tag.id); pendingDelete = null }) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Cancel") } },
+        )
+    }
+
     ModalBottomSheet(
+        sheetState       = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
         onDismissRequest = onDismiss,
-        containerColor   = ModalDark,
+        containerColor   = MaterialTheme.colorScheme.surface,
         shape            = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
         dragHandle       = null,
     ) {
@@ -78,19 +95,19 @@ fun TagsPickerModal(
                     Text(
                         text       = "Tags",
                         style      = MaterialTheme.typography.headlineMedium,
-                        color      = Color.White,
+                        color      = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.SemiBold,
                     )
-                    if (selectedTagIds.isNotEmpty()) {
+                    if (liveSelected.isNotEmpty()) {
                         Text(
-                            text  = "${selectedTagIds.size} selected",
+                            text  = "${liveSelected.size} selected",
                             style = MaterialTheme.typography.labelMedium,
-                            color = Color.White.copy(alpha = 0.5f),
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
                         )
                     }
                 }
                 TextButton(onClick = onDismiss) {
-                    Text("Done", color = Color.White.copy(alpha = 0.8f), fontWeight = FontWeight.SemiBold)
+                    Text("Done", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f), fontWeight = FontWeight.SemiBold)
                 }
             }
 
@@ -98,20 +115,20 @@ fun TagsPickerModal(
             OutlinedTextField(
                 value         = query,
                 onValueChange = { query = it },
-                placeholder   = { Text("Search tags or folders…", color = Color.White.copy(alpha = 0.4f)) },
-                leadingIcon   = { Icon(Icons.Outlined.Search, null, tint = Color.White.copy(alpha = 0.45f)) },
+                placeholder   = { Text("Search tags or folders…", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)) },
+                leadingIcon   = { Icon(Icons.Outlined.Search, null, tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)) },
                 trailingIcon  = if (query.isNotEmpty()) ({
                     IconButton(onClick = { query = "" }) {
-                        Icon(Icons.Outlined.Close, "Clear", tint = Color.White.copy(alpha = 0.45f))
+                        Icon(Icons.Outlined.Close, "Clear", tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f))
                     }
                 }) else null,
                 singleLine = true,
                 colors     = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor   = Color.White.copy(alpha = 0.4f),
-                    unfocusedBorderColor = Color.White.copy(alpha = 0.15f),
-                    focusedTextColor     = Color.White,
-                    unfocusedTextColor   = Color.White,
-                    cursorColor          = Color.White,
+                    focusedBorderColor   = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
+                    unfocusedBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f),
+                    focusedTextColor     = MaterialTheme.colorScheme.onSurface,
+                    unfocusedTextColor   = MaterialTheme.colorScheme.onSurface,
+                    cursorColor          = MaterialTheme.colorScheme.onSurface,
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -124,7 +141,7 @@ fun TagsPickerModal(
                 Text(
                     text     = if (searching) "No tag matches \"${query.trim()}\"" else "No tags yet",
                     style    = MaterialTheme.typography.bodyMedium,
-                    color    = Color.White.copy(alpha = 0.45f),
+                    color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp),
                 )
             }
@@ -166,30 +183,27 @@ fun TagsPickerModal(
                                 .clickable { onToggleTag(tag.id) }
                                 .padding(start = if (folder.name != null) 34.dp else 20.dp, end = 20.dp, top = 10.dp, bottom = 10.dp),
                         ) {
+                            Checkbox(
+                                checked         = isSelected,
+                                onCheckedChange = { onToggleTag(tag.id) },
+                                modifier        = Modifier.size(32.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
                             TagChip(tag = tag)
                             Spacer(Modifier.weight(1f))
-                            if (isSelected) {
-                                Icon(
-                                    imageVector        = Icons.Outlined.Check,
-                                    contentDescription = "Selected",
-                                    tint               = MaterialTheme.colorScheme.primary,
-                                    modifier           = Modifier.size(20.dp),
-                                )
-                                Spacer(Modifier.width(8.dp))
-                            }
                             IconButton(
-                                onClick  = { onDeleteTag(tag.id) },
+                                onClick  = { pendingDelete = tag },
                                 modifier = Modifier.size(32.dp),
                             ) {
                                 Icon(
                                     imageVector        = Icons.Outlined.Close,
                                     contentDescription = "Delete tag",
-                                    tint               = Color.White.copy(alpha = 0.35f),
+                                    tint               = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f),
                                     modifier           = Modifier.size(16.dp),
                                 )
                             }
                         }
-                        HorizontalDivider(color = Color.White.copy(alpha = 0.06f), thickness = 0.5.dp)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f), thickness = 0.5.dp)
                     }
                 }
             }
@@ -208,16 +222,16 @@ fun TagsPickerModal(
                     placeholder   = {
                         Text(
                             text  = if (query.isNotBlank()) "Create \"${query.trim()}\"…" else "New tag…",
-                            color = Color.White.copy(alpha = 0.4f),
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
                         )
                     },
                     singleLine    = true,
                     colors        = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor   = Color.White.copy(alpha = 0.4f),
-                        unfocusedBorderColor = Color.White.copy(alpha = 0.15f),
-                        focusedTextColor     = Color.White,
-                        unfocusedTextColor   = Color.White,
-                        cursorColor          = Color.White,
+                        focusedBorderColor   = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
+                        unfocusedBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f),
+                        focusedTextColor     = MaterialTheme.colorScheme.onSurface,
+                        unfocusedTextColor   = MaterialTheme.colorScheme.onSurface,
+                        cursorColor          = MaterialTheme.colorScheme.onSurface,
                     ),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = {
@@ -243,7 +257,7 @@ fun TagsPickerModal(
                     Icon(
                         imageVector        = Icons.Outlined.Add,
                         contentDescription = "Create tag",
-                        tint               = if (createName.isNotBlank()) Color.White else Color.White.copy(alpha = 0.3f),
+                        tint               = if (createName.isNotBlank()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
                     )
                 }
             }
@@ -270,14 +284,14 @@ private fun FolderHeaderRow(
         Icon(
             imageVector        = Icons.Outlined.ChevronRight,
             contentDescription = null,
-            tint               = Color.White.copy(alpha = if (enabled) 0.45f else 0f),
+            tint               = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 0.45f else 0f),
             modifier           = Modifier.size(16.dp).rotate(chevronAngle),
         )
         Spacer(Modifier.width(4.dp))
         Icon(
             imageVector        = Icons.Outlined.FolderOpen,
             contentDescription = null,
-            tint               = Color.White.copy(alpha = 0.45f),
+            tint               = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
             modifier           = Modifier.size(14.dp),
         )
         Spacer(Modifier.width(6.dp))
@@ -285,13 +299,13 @@ private fun FolderHeaderRow(
             text       = label,
             style      = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
-            color      = Color.White.copy(alpha = 0.7f),
+            color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
         )
         Spacer(Modifier.width(6.dp))
         Text(
             text  = "$count",
             style = MaterialTheme.typography.labelSmall,
-            color = Color.White.copy(alpha = 0.35f),
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f),
         )
     }
 }

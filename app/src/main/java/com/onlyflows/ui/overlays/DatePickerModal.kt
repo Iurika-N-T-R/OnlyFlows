@@ -25,7 +25,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.onlyflows.R
-import com.onlyflows.ui.theme.ModalDark
 import com.onlyflows.ui.theme.OnlyFlowsTheme
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -89,8 +88,9 @@ fun DatePickerModal(
     }
 
     ModalBottomSheet(
+        sheetState       = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
         onDismissRequest = onDismiss,
-        containerColor   = ModalDark,
+        containerColor   = MaterialTheme.colorScheme.surface,
         shape            = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
         dragHandle       = null,
     ) {
@@ -111,7 +111,7 @@ fun DatePickerModal(
                 Text(
                     text       = "When?",
                     style      = MaterialTheme.typography.headlineMedium,
-                    color      = Color.White,
+                    color      = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.SemiBold,
                 )
                 if (showTimeOption && selectedDate != null) {
@@ -121,7 +121,7 @@ fun DatePickerModal(
                     }
                 } else {
                     TextButton(onClick = onDismiss) {
-                        Text("Cancel", color = Color.White.copy(alpha = 0.7f))
+                        Text("Cancel", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
                     }
                 }
             }
@@ -198,7 +198,7 @@ fun DatePickerModal(
             if (showTimeOption && selectedDate != null) {
                 HorizontalDivider(
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-                    color    = Color.White.copy(alpha = 0.08f),
+                    color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
                 )
 
                 // All Day toggle
@@ -212,7 +212,7 @@ fun DatePickerModal(
                     Text(
                         text  = "All day deadline",
                         style = MaterialTheme.typography.titleMedium,
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                     Switch(
                         checked         = isAllDay,
@@ -241,7 +241,7 @@ fun DatePickerModal(
                             Text(
                                 text  = "+ Add End Time",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = Color.White.copy(alpha = 0.45f),
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
                             )
                         }
                     } else {
@@ -307,10 +307,10 @@ private fun TimeRow(label: String, value: String, onClick: () -> Unit) {
         Text(
             text     = label,
             style    = MaterialTheme.typography.bodyMedium,
-            color    = Color.White.copy(alpha = 0.6f),
+            color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
             modifier = Modifier.width(52.dp),
         )
-        Text(text = value, style = MaterialTheme.typography.titleMedium, color = Color.White)
+        Text(text = value, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 
@@ -344,7 +344,7 @@ private fun DateShortcut(
         Text(
             text     = label,
             style    = MaterialTheme.typography.titleMedium,
-            color    = Color.White,
+            color    = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
         if (isSelected) {

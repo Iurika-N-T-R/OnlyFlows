@@ -175,6 +175,10 @@ fun RssScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        if (state.feeds.isEmpty()) {
+                            Spacer(Modifier.height(12.dp))
+                            Button(onClick = onSettingsClick) { Text("Add a feed") }
+                        }
                     }
                 }
             } else {

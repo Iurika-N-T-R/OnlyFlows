@@ -21,7 +21,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.onlyflows.domain.model.Project
 import com.onlyflows.domain.model.Section
-import com.onlyflows.ui.theme.ModalDark
 
 private enum class MovePage { ROOT, LIST, LIST_SECTIONS, SECTION }
 
@@ -43,8 +42,9 @@ fun MoveTaskSheet(
     var selectedSection by remember { mutableStateOf<Section?>(null) }
 
     ModalBottomSheet(
+        sheetState       = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
         onDismissRequest = onDismiss,
-        containerColor   = ModalDark,
+        containerColor   = MaterialTheme.colorScheme.surface,
         shape            = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
         dragHandle       = null,
     ) {
@@ -74,7 +74,7 @@ fun MoveTaskSheet(
                             },
                             modifier = Modifier.size(32.dp),
                         ) {
-                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = Color.White)
+                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.onSurface)
                         }
                         Spacer(Modifier.width(8.dp))
                     }
@@ -86,16 +86,16 @@ fun MoveTaskSheet(
                             MovePage.SECTION       -> "Choose a section"
                         },
                         style      = MaterialTheme.typography.titleLarge,
-                        color      = Color.White,
+                        color      = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
                 TextButton(onClick = onDismiss) {
-                    Text("Cancel", color = Color.White.copy(alpha = 0.7f))
+                    Text("Cancel", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
                 }
             }
 
-            HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+            HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
 
             when (page) {
                 // ── Root: choose mode ──
@@ -105,12 +105,12 @@ fun MoveTaskSheet(
                             label   = "Move to section",
                             onClick = { page = MovePage.SECTION },
                         )
-                        HorizontalDivider(color = Color.White.copy(alpha = 0.06f), thickness = 0.5.dp)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f), thickness = 0.5.dp)
                         MoveOptionRow(
                             label   = "Move to another list",
                             onClick = { page = MovePage.LIST },
                         )
-                        HorizontalDivider(color = Color.White.copy(alpha = 0.06f), thickness = 0.5.dp)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f), thickness = 0.5.dp)
                     }
                 }
 
@@ -119,25 +119,25 @@ fun MoveTaskSheet(
                     LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
                         item(key = "no_section") {
                             MoveRow(
-                                color = Color.White.copy(alpha = 0.3f),
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
                                 label = "No section",
                                 initial = "—",
                                 isProject = false,
                                 selected = false,
                                 onClick = { onMoveToSection?.invoke(null) },
                             )
-                            HorizontalDivider(color = Color.White.copy(alpha = 0.06f), thickness = 0.5.dp)
+                            HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f), thickness = 0.5.dp)
                         }
                         items(currentProjectSections, key = { it.id }) { section ->
                             MoveRow(
-                                color     = Color.White.copy(alpha = 0.3f),
+                                color     = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
                                 label     = section.title,
                                 initial   = "§",
                                 isProject = false,
                                 selected  = false,
                                 onClick   = { onMoveToSection?.invoke(section.id) },
                             )
-                            HorizontalDivider(color = Color.White.copy(alpha = 0.06f), thickness = 0.5.dp)
+                            HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f), thickness = 0.5.dp)
                         }
                     }
                 }
@@ -151,7 +151,7 @@ fun MoveTaskSheet(
                                 initial = "✉", isProject = true, selected = false,
                                 onClick = { onConfirm(null, null) },
                             )
-                            HorizontalDivider(color = Color.White.copy(alpha = 0.06f), thickness = 0.5.dp)
+                            HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f), thickness = 0.5.dp)
                         }
                         items(projects, key = { it.id }) { project ->
                             MoveRow(
@@ -165,7 +165,7 @@ fun MoveTaskSheet(
                                     else { selectedProject = project; page = MovePage.LIST_SECTIONS }
                                 },
                             )
-                            HorizontalDivider(color = Color.White.copy(alpha = 0.06f), thickness = 0.5.dp)
+                            HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f), thickness = 0.5.dp)
                         }
                     }
                 }
@@ -176,21 +176,21 @@ fun MoveTaskSheet(
                     LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp)) {
                         item(key = "no_section") {
                             MoveRow(
-                                color = Color.White.copy(alpha = 0.3f), label = "No section",
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f), label = "No section",
                                 initial = "—", isProject = false,
                                 selected = selectedSection == null,
                                 onClick = { selectedSection = null },
                             )
-                            HorizontalDivider(color = Color.White.copy(alpha = 0.06f), thickness = 0.5.dp)
+                            HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f), thickness = 0.5.dp)
                         }
                         items(proj.sections, key = { it.id }) { section ->
                             MoveRow(
-                                color = Color.White.copy(alpha = 0.3f), label = section.title,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f), label = section.title,
                                 initial = "§", isProject = false,
                                 selected = selectedSection?.id == section.id,
                                 onClick = { selectedSection = section },
                             )
-                            HorizontalDivider(color = Color.White.copy(alpha = 0.06f), thickness = 0.5.dp)
+                            HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f), thickness = 0.5.dp)
                         }
                     }
                     Spacer(Modifier.height(8.dp))
@@ -216,13 +216,13 @@ private fun MoveOptionRow(label: String, onClick: () -> Unit) {
         Text(
             text     = label,
             style    = MaterialTheme.typography.bodyLarge,
-            color    = Color.White,
+            color    = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
         Icon(
             Icons.AutoMirrored.Outlined.ArrowForwardIos,
             contentDescription = null,
-            tint     = Color.White.copy(alpha = 0.5f),
+            tint     = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
             modifier = Modifier.size(14.dp),
         )
     }
@@ -254,14 +254,14 @@ private fun MoveRow(
             Text(
                 text  = initial,
                 style = MaterialTheme.typography.labelSmall,
-                color = Color.White,
+                color = Color.White, // on the coloured badge
             )
         }
         Spacer(Modifier.width(14.dp))
         Text(
             text     = label,
             style    = MaterialTheme.typography.bodyMedium,
-            color    = Color.White,
+            color    = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
         if (selected) {

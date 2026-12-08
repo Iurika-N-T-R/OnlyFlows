@@ -9,6 +9,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForwardIos
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.UploadFile
+import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.RssFeed
 import androidx.compose.material.icons.outlined.BugReport
@@ -60,6 +61,7 @@ fun SettingsScreen(
     var importSummary by remember { mutableStateOf<com.onlyflows.data.smartadd.ContentWriter.Summary?>(null) }
     var importing by remember { mutableStateOf(false) }
     var showImportGuide by remember { mutableStateOf(false) }
+    val smartClipboard by container.appPreferences.smartClipboard.collectAsState(initial = true)
     val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
         importing = true
@@ -186,6 +188,14 @@ fun SettingsScreen(
                 icon    = Icons.Outlined.AutoAwesome,
                 label   = "Import guide & AI prompt",
                 onClick = { showImportGuide = true },
+            )
+            Divider()
+            SettingsSwitchRow(
+                icon            = Icons.Outlined.ContentPaste,
+                label           = "Smart clipboard",
+                subtitle        = "Offer to import an OnlyFlows JSON copied to the clipboard",
+                checked         = smartClipboard,
+                onCheckedChange = { on -> scope.launch { container.appPreferences.setSmartClipboard(on) } },
             )
             Divider()
             SettingsRow(

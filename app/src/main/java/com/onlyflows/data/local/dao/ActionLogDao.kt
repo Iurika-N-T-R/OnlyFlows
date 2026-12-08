@@ -24,6 +24,12 @@ interface ActionLogDao {
         SELECT strftime('%Y-%m-%d', occurredAt) AS date, COUNT(*) AS count
         FROM action_log
         WHERE actionType = 'TASK_COMPLETED' AND occurredAt >= :since
+          -- a tick taken back later is not a completion
+          AND NOT EXISTS (
+            SELECT 1 FROM action_log u
+            WHERE u.entityId = action_log.entityId AND u.actionType = 'TASK_UNCOMPLETED'
+              AND u.occurredAt > action_log.occurredAt
+          )
         GROUP BY strftime('%Y-%m-%d', occurredAt)
         ORDER BY date ASC
     """)

@@ -61,9 +61,16 @@ fun buildMarkdownAnnotatedString(input: String): AnnotatedString = buildAnnotate
                 appendInlineMarkdown(content)
             }
         } else {
+            // Task line: - [ ] / - [x] — rendered as a box, not as a bullet followed by "[ ]"
+            val taskMatch = Regex("""^\s*[-*+]\s+\[([ xX])]\s*(.*)""").matchEntire(line)
             // Bullet list: - / * / + at start
             val bulletMatch = Regex("""^[-*+]\s+(.*)""").matchEntire(line)
-            if (bulletMatch != null) {
+            if (taskMatch != null) {
+                val done = taskMatch.groupValues[1].isNotBlank()
+                append(if (done) "☑ " else "☐ ")
+                if (done) withStyle(SpanStyle(textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough)) { appendInlineMarkdown(taskMatch.groupValues[2]) }
+                else appendInlineMarkdown(taskMatch.groupValues[2])
+            } else if (bulletMatch != null) {
                 append("• ")
                 appendInlineMarkdown(bulletMatch.groupValues[1])
             } else {

@@ -21,6 +21,7 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,6 +71,8 @@ fun TagsScreen(
 
     var showCreateDialog by remember { mutableStateOf(false) }
     var editingTag       by remember { mutableStateOf<Tag?>(null) }
+    var pendingDeleteTag by remember { mutableStateOf<Tag?>(null) }
+    var confirmRemoveUnused by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -88,9 +91,7 @@ fun TagsScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { showCreateDialog = true }) {
-                Icon(Icons.Outlined.Add, "New tag")
-            }
+            com.onlyflows.ui.components.FlowFab(onClick = { showCreateDialog = true }, contentDescription = "New tag")
         },
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
@@ -119,7 +120,7 @@ fun TagsScreen(
                             color = MaterialTheme.colorScheme.onErrorContainer,
                         )
                         TextButton(
-                            onClick = { viewModel.onEvent(TagsEvent.DeleteUnused) },
+                            onClick = { confirmRemoveUnused = true },
                         ) {
                             Icon(
                                 Icons.Outlined.Delete,
@@ -165,6 +166,9 @@ fun TagsScreen(
                 hasReordered = true
             }
 
+            // `rows` is re-created whenever the stored tags change; read the live one on drop,
+            // not the copy this long-lived effect captured when the screen opened.
+            val currentRows by rememberUpdatedState(rows)
             LaunchedEffect(reorderState) {
                 snapshotFlow { reorderState.isAnyItemDragging }.collect { dragging ->
                     if (dragging || !hasReordered) return@collect
@@ -172,7 +176,7 @@ fun TagsScreen(
                     var folder: String? = null
                     var position = 0
                     val updated = mutableListOf<Tag>()
-                    rows.forEach { row ->
+                    currentRows.forEach { row ->
                         when (row) {
                             is FolderRowKey -> folder = row.name
                             is Tag -> {
@@ -185,6 +189,14 @@ fun TagsScreen(
                 }
             }
 
+            if (state.tags.isEmpty()) {
+                com.onlyflows.ui.components.EmptyState(
+                    title    = "No tags yet",
+                    subtitle = "Tap + to create one. Give it a folder to group related tags.",
+                    emoji    = "🏷️",
+                    modifier = Modifier.fillMaxWidth().padding(top = 48.dp),
+                )
+            }
             LazyColumn(state = listState, modifier = Modifier.fillMaxWidth()) {
                 rows.forEach { row ->
                     when (row) {
@@ -207,7 +219,10 @@ fun TagsScreen(
                                             tag        = row,
                                             usageCount = state.usageCounts[row.id] ?: 0,
                                             onEdit     = { editingTag = row },
-                                            onDelete   = { viewModel.onEvent(TagsEvent.DeleteTag(row.id)) },
+                                            onDelete   = {
+                                                if ((state.usageCounts[row.id] ?: 0) == 0) viewModel.onEvent(TagsEvent.DeleteTag(row.id))
+                                                else pendingDeleteTag = row
+                                            },
                                             dragHandle = {
                                                 Icon(
                                                     imageVector        = Icons.Outlined.DragHandle,
@@ -235,6 +250,35 @@ fun TagsScreen(
     }
 
     val existingFolders = remember(state.tags) { state.tags.folderNames() }
+
+    pendingDeleteTag?.let { tag ->
+        val used = state.usageCounts[tag.id] ?: 0
+        AlertDialog(
+            onDismissRequest = { pendingDeleteTag = null },
+            title = { Text("Delete \"${tag.name}\"?") },
+            text  = { Text("It is used by $used task${if (used > 1) "s" else ""} and will be removed from ${if (used > 1) "them" else "it"}. This cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = { viewModel.onEvent(TagsEvent.DeleteTag(tag.id)); pendingDeleteTag = null }) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { pendingDeleteTag = null }) { Text("Cancel") } },
+        )
+    }
+
+    if (confirmRemoveUnused) {
+        AlertDialog(
+            onDismissRequest = { confirmRemoveUnused = false },
+            title = { Text("Remove ${state.unusedCount} unused tag${if (state.unusedCount > 1) "s" else ""}?") },
+            text  = { Text("Tags that no task uses are deleted. This cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = { viewModel.onEvent(TagsEvent.DeleteUnused); confirmRemoveUnused = false }) {
+                    Text("Remove", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmRemoveUnused = false }) { Text("Cancel") } },
+        )
+    }
 
     if (showCreateDialog) {
         TagEditDialog(
@@ -375,10 +419,7 @@ private fun TagRow(
         Text(
             text     = if (usageCount == 0) "unused" else "$usageCount task${if (usageCount > 1) "s" else ""}",
             style    = MaterialTheme.typography.labelMedium,
-            color    = if (usageCount == 0)
-                MaterialTheme.colorScheme.error.copy(alpha = 0.7f)
-            else
-                MaterialTheme.colorScheme.onSurfaceVariant,
+            color    = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f),
         )
         IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) {
@@ -432,20 +473,19 @@ private fun TagEditDialog(
                     onValueChange = { name = it },
                     label         = { Text("Tag name") },
                     singleLine    = true,
-                    modifier      = Modifier.fillMaxWidth(),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Next),
+                    modifier      = Modifier.fillMaxWidth().focusRequester(com.onlyflows.ui.components.rememberAutoFocus()),
                 )
 
-                // Live preview
-                if (name.isNotBlank()) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            "Preview: ",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        TagChip(tag = Tag(id = "preview", name = name, colorHex = selectedColor))
-                    }
+                // Live preview — always there, so the fields below never jump while typing
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Preview: ",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    TagChip(tag = Tag(id = "preview", name = name.ifBlank { "tag" }, colorHex = selectedColor))
                 }
 
                 // Folder - free text, so naming a new one is all it takes to create it
@@ -483,7 +523,12 @@ private fun TagEditDialog(
         },
         confirmButton = {
             TextButton(
-                onClick  = { if (name.isNotBlank()) onConfirm(name.trim(), selectedColor, folder.trim().takeIf { it.isNotEmpty() }) },
+                onClick  = {
+                    // "lieux" joins the existing "Lieux" folder instead of starting a second one
+                    val typed = folder.trim()
+                    val canonical = knownFolders.firstOrNull { it.equals(typed, ignoreCase = true) } ?: typed
+                    if (name.isNotBlank()) onConfirm(name.trim(), selectedColor, canonical.takeIf { it.isNotEmpty() })
+                },
                 enabled  = name.isNotBlank(),
             ) { Text("Save") }
         },

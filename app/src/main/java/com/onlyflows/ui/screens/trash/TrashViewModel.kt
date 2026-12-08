@@ -13,6 +13,8 @@ import kotlinx.coroutines.launch
 
 data class TrashUiState(
     val tasks: List<Task>  = emptyList(),
+    /** projectId → title, to say where each deleted task came from. */
+    val projectNames: Map<String, String> = emptyMap(),
     val isLoading: Boolean = true,
     val showConfirmEmpty: Boolean = false,
 )
@@ -28,15 +30,20 @@ sealed interface TrashEvent {
 class TrashViewModel(app: Application) : AndroidViewModel(app) {
 
     private val taskRepo = (app as OnlyFlowsApp).container.taskRepository
+    private val projectRepo = (app as OnlyFlowsApp).container.projectRepository
 
     private val _uiState = MutableStateFlow(TrashUiState())
     val uiState: StateFlow<TrashUiState> = _uiState.asStateFlow()
 
     init {
         viewModelScope.launch {
-            taskRepo.observeTrash().collect { tasks ->
-                _uiState.update { it.copy(tasks = tasks, isLoading = false) }
-            }
+            kotlinx.coroutines.flow.combine(
+                taskRepo.observeTrash(),
+                kotlinx.coroutines.flow.combine(projectRepo.observeAllItems(), projectRepo.observeArchived()) { a, b -> a + b },
+            ) { tasks, projects -> tasks to projects.associate { it.id to it.title } }
+                .collect { (tasks, names) ->
+                    _uiState.update { it.copy(tasks = tasks, projectNames = names, isLoading = false) }
+                }
         }
     }
 

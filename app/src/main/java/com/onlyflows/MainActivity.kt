@@ -133,6 +133,8 @@ class MainActivity : ComponentActivity() {
                         modifier      = Modifier.fillMaxSize(),
                     )
 
+                    com.onlyflows.ui.overlays.ClipboardImportPrompt()
+
                     if (showGlobalAddTask) {
                         val globalTags by app.container.tagRepository.observeAll()
                             .collectAsStateWithLifecycle(initialValue = emptyList())

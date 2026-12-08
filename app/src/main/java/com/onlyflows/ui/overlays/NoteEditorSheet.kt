@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -223,7 +224,7 @@ fun NoteEditorContent(
                     decorationBox = { inner ->
                         if (title.isEmpty()) {
                             Text(
-                                "Titre (optionnel)",
+                                "Title (optional)",
                                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
                             )
@@ -232,11 +233,12 @@ fun NoteEditorContent(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
+                        .then(if (note == null) Modifier.focusRequester(com.onlyflows.ui.components.rememberAutoFocus()) else Modifier)
                         .padding(horizontal = 20.dp, vertical = 12.dp),
                 )
                 BasicTextField(
                     value         = contentFv,
-                    onValueChange = { contentFv = it },
+                    onValueChange = { contentFv = continueList(contentFv, it) },
                     textStyle     = MaterialTheme.typography.bodyLarge.copy(
                         color      = MaterialTheme.colorScheme.onSurface,
                         lineHeight = 24.sp,
@@ -245,7 +247,7 @@ fun NoteEditorContent(
                     decorationBox = { inner ->
                         if (contentFv.text.isEmpty()) {
                             Text(
-                                "Contenu de la note…",
+                                "Write your note…",
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
                             )
@@ -494,6 +496,7 @@ internal fun MarkdownToolbar(
         verticalAlignment = Alignment.CenterVertically,
         modifier          = Modifier
             .fillMaxWidth()
+            .navigationBarsPadding() // keep the buttons off the gesture bar when no keyboard is up
             .padding(horizontal = 4.dp, vertical = 2.dp),
     ) {
         IconButton(onClick = onHeading, modifier = Modifier.size(40.dp)) {
@@ -504,20 +507,46 @@ internal fun MarkdownToolbar(
         }
         VerticalDivider(modifier = Modifier.height(20.dp).padding(horizontal = 2.dp))
         IconButton(onClick = onBold, modifier = Modifier.size(40.dp)) {
-            Icon(Icons.Outlined.FormatBold, contentDescription = "Gras", tint = tint, modifier = Modifier.size(20.dp))
+            Icon(Icons.Outlined.FormatBold, contentDescription = "Bold", tint = tint, modifier = Modifier.size(20.dp))
         }
         IconButton(onClick = onItalic, modifier = Modifier.size(40.dp)) {
-            Icon(Icons.Outlined.FormatItalic, contentDescription = "Italique", tint = tint, modifier = Modifier.size(20.dp))
+            Icon(Icons.Outlined.FormatItalic, contentDescription = "Italic", tint = tint, modifier = Modifier.size(20.dp))
         }
         IconButton(onClick = onCode, modifier = Modifier.size(40.dp)) {
             Icon(Icons.Outlined.Code, contentDescription = "Code", tint = tint, modifier = Modifier.size(20.dp))
         }
         VerticalDivider(modifier = Modifier.height(20.dp).padding(horizontal = 2.dp))
         IconButton(onClick = onBullet, modifier = Modifier.size(40.dp)) {
-            Icon(Icons.Outlined.FormatListBulleted, contentDescription = "Liste", tint = tint, modifier = Modifier.size(20.dp))
+            Icon(Icons.Outlined.FormatListBulleted, contentDescription = "List", tint = tint, modifier = Modifier.size(20.dp))
         }
         IconButton(onClick = onCheckbox, modifier = Modifier.size(40.dp)) {
             Icon(Icons.Outlined.CheckBoxOutlineBlank, contentDescription = "Checkbox", tint = tint, modifier = Modifier.size(20.dp))
         }
     }
 }
+
+/**
+ * Enter on a list line starts the next item ("- ", "- [ ] ", "1. "); Enter on an empty item ends the list.
+ * Only reacts to a single newline typed at the cursor, never to pasted text.
+ */
+internal fun continueList(old: TextFieldValue, new: TextFieldValue): TextFieldValue {
+    val pos = new.selection.start
+    if (new.text.length != old.text.length + 1 || !new.selection.collapsed || pos == 0 || new.text[pos - 1] != '\n') return new
+    val lineStart = new.text.lastIndexOf('\n', pos - 2).let { if (it < 0) 0 else it + 1 }
+    val prevLine = new.text.substring(lineStart, pos - 1)
+    val m = Regex("""^(\s*)([-*+] \[[ xX]] |[-*+] |(\d+)\. )(.*)$""").matchEntire(prevLine) ?: return new
+    val (indent, marker, num, body) = m.destructured
+    if (body.isBlank()) {
+        // Empty item: drop the marker and leave the list
+        val text = new.text.removeRange(lineStart, pos)
+        return TextFieldValue(text, androidx.compose.ui.text.TextRange(lineStart))
+    }
+    val next = indent + when {
+        num.isNotEmpty()      -> "${num.toInt() + 1}. "
+        marker.contains("[")  -> marker.substring(0, 1) + " [ ] "
+        else                  -> marker
+    }
+    val text = new.text.substring(0, pos) + next + new.text.substring(pos)
+    return TextFieldValue(text, androidx.compose.ui.text.TextRange(pos + next.length))
+}
+

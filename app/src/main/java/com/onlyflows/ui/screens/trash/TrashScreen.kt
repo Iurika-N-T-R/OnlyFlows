@@ -26,6 +26,20 @@ fun TrashScreen(
     viewModel: TrashViewModel  = viewModel(),
 ) {
     val state         by viewModel.uiState.collectAsStateWithLifecycle()
+    var confirmForever by remember { mutableStateOf<com.onlyflows.domain.model.Task?>(null) }
+    confirmForever?.let { t ->
+        AlertDialog(
+            onDismissRequest = { confirmForever = null },
+            title = { Text("Delete \"${t.title}\" for good?") },
+            text  = { Text("It cannot be restored afterwards.") },
+            confirmButton = {
+                TextButton(onClick = { viewModel.onEvent(TrashEvent.DeleteForever(t.id)); confirmForever = null }) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmForever = null }) { Text("Cancel") } },
+        )
+    }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val use24h          = com.onlyflows.ui.theme.LocalUse24hFormat.current
     val dateFmt        = DateTimeFormatter.ofPattern(if (use24h) "d MMM yyyy, HH:mm" else "d MMM yyyy, hh:mm a")
@@ -113,8 +127,9 @@ fun TrashScreen(
                         },
                         supportingContent = task.deletedAt?.let { deleted ->
                             {
+                                val from = task.projectId?.let { state.projectNames[it] } ?: "Inbox"
                                 Text(
-                                    "Deleted on ${deleted.format(dateFmt)}",
+                                    "From $from · deleted ${deleted.format(dateFmt)}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -122,14 +137,10 @@ fun TrashScreen(
                         },
                         trailingContent = {
                             Row {
-                                IconButton(onClick = { viewModel.onEvent(TrashEvent.Restore(task.id)) }) {
-                                    Icon(
-                                        Icons.Outlined.RestoreFromTrash,
-                                        contentDescription = "Restore",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                    )
+                                TextButton(onClick = { viewModel.onEvent(TrashEvent.Restore(task.id)) }) {
+                                    Text("Restore")
                                 }
-                                IconButton(onClick = { viewModel.onEvent(TrashEvent.DeleteForever(task.id)) }) {
+                                IconButton(onClick = { confirmForever = task }) {
                                     Icon(
                                         Icons.Outlined.DeleteForever,
                                         contentDescription = "Delete permanently",

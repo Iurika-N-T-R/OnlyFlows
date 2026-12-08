@@ -59,8 +59,8 @@ fun GoalDetailScreen(
 
     if (state.showAddLog) {
         AddGoalLogSheet(
-            onConfirm = { label, note, tags ->
-                viewModel.onEvent(GoalDetailEvent.AddLog(label, note, tags))
+            onConfirm = { label, note, tags, amount ->
+                viewModel.onEvent(GoalDetailEvent.AddLog(label, note, tags, amount))
             },
             onDismiss = { viewModel.onEvent(GoalDetailEvent.HideAddLog) },
         )
@@ -181,7 +181,7 @@ fun GoalDetailScreen(
                     ) {
                         Text("Logged", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = accentColor)
                         Text(
-                            "${filteredLogs.size} entries",
+                            "${filteredLogs.size} entr${if (filteredLogs.size == 1) "y" else "ies"}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -296,7 +296,7 @@ private fun GoalHeaderCard(goal: Goal, accentColor: Color) {
             ) {
                 goal.deadline?.let { dl ->
                     Text(
-                        "📅 ${dl.format(DateTimeFormatter.ofPattern("MMM d, yyyy"))}",
+                        "📅 ${dl.format(DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM))}",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -335,7 +335,13 @@ private fun GoalStatsRow(goal: Goal, logs: List<GoalLog>, accentColor: Color) {
         StatCard(
             label = "PACE",
             value = "${"%.1f".format(pace)}/mo",
-            detail = "↑ on track",
+            // Same verdict as the status chip above, never a contradiction ("Not started" + "on track")
+            detail = when (goal.computeStatus()) {
+                com.onlyflows.domain.model.GoalStatus.NOT_STARTED -> "not started"
+                com.onlyflows.domain.model.GoalStatus.AT_RISK     -> "↓ at risk"
+                com.onlyflows.domain.model.GoalStatus.COMPLETED   -> "✓ reached"
+                com.onlyflows.domain.model.GoalStatus.ON_TRACK    -> "↑ on track"
+            },
             accentColor = accentColor,
             modifier = Modifier.weight(1f),
         )

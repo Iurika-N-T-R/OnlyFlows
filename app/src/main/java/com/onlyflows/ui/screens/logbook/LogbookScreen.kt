@@ -86,7 +86,7 @@ fun LogbookScreen(
                 Tab(
                     selected = state.selectedTab == 0,
                     onClick  = { viewModel.selectTab(0) },
-                    text     = { Text("Archived") },
+                    text     = { Text("Archived tasks") },
                 )
                 Tab(
                     selected = state.selectedTab == 1,

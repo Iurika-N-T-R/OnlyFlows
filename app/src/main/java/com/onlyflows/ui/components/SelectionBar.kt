@@ -6,6 +6,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material3.*
@@ -24,6 +25,11 @@ fun SelectionBar(
     onDelete: () -> Unit,
     onMore: () -> Unit,
     onArchive: (() -> Unit)? = null,
+    /** Leaves selection mode (✕). */
+    onClear: (() -> Unit)? = null,
+    /** Selects every task on screen; hidden once all are selected. */
+    onSelectAll: (() -> Unit)? = null,
+    allSelected: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     AnimatedVisibility(
@@ -37,11 +43,28 @@ fun SelectionBar(
             shape  = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
+            Column(modifier = Modifier.navigationBarsPadding()) {
+            if (onClear != null || onSelectAll != null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, top = 4.dp),
+                ) {
+                    if (onClear != null) {
+                        IconButton(onClick = onClear) {
+                            Icon(Icons.Outlined.Close, contentDescription = "Cancel selection", tint = Color.White)
+                        }
+                    }
+                    Text("$selectedCount selected", color = Color.White, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    if (onSelectAll != null && !allSelected) {
+                        TextButton(onClick = onSelectAll, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) { Text("Select all") }
+                    }
+                }
+            }
             Row(
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment     = Alignment.CenterVertically,
                 modifier = Modifier
-                    .navigationBarsPadding()
+                    .fillMaxWidth()
                     .padding(vertical = 12.dp),
             ) {
                 SelectionAction(
@@ -66,6 +89,7 @@ fun SelectionBar(
                     label = "More",
                     onClick = onMore,
                 )
+            }
             }
         }
     }

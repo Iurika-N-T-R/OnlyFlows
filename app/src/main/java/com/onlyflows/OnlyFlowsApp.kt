@@ -20,6 +20,12 @@ class OnlyFlowsApp : Application() {
 
     fun requestAddTask() { _addTaskRequested.tryEmit(Unit) }
 
+    /** A done action that can be taken back: shown as a snackbar with "Undo" on whatever screen is next. */
+    class UndoOffer(val message: String, val undo: suspend () -> Unit)
+    private val _undoOffers = MutableSharedFlow<UndoOffer>(extraBufferCapacity = 4)
+    val undoOffers: SharedFlow<UndoOffer> = _undoOffers.asSharedFlow()
+    fun offerUndo(message: String, undo: suspend () -> Unit) { _undoOffers.tryEmit(UndoOffer(message, undo)) }
+
     override fun onCreate() {
         super.onCreate()
         AppLog.init(filesDir)

@@ -25,7 +25,7 @@ val ProjectStatus.statusLabel: String get() = when (this) {
 
 val ProjectStatus.statusShortLabel: String get() = when (this) {
     ProjectStatus.NOT_STARTED -> "Not started"
-    ProjectStatus.IN_PROGRESS -> "Active"
+    ProjectStatus.IN_PROGRESS -> "In progress"
     ProjectStatus.WAITING     -> "Waiting"
     ProjectStatus.DONE        -> "Done"
     ProjectStatus.PAUSED      -> "Paused"

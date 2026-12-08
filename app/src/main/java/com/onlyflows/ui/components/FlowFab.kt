@@ -32,6 +32,8 @@ fun FlowFab(
     /** Screens hide the FAB in selection mode; passing it here animates that instead of
      *  popping the button out of the layout. */
     visible: Boolean = true,
+    /** What the button adds, read by TalkBack ("New goal", "New tag"…). */
+    contentDescription: String = "Add task",
     modifier: Modifier = Modifier,
 ) {
     val reducedMotion = rememberReducedMotion()
@@ -66,7 +68,7 @@ fun FlowFab(
         ) {
             Icon(
                 imageVector        = Icons.Rounded.Add,
-                contentDescription = "Add task",
+                contentDescription = contentDescription,
                 modifier           = Modifier.rotate(iconSpin),
             )
         }

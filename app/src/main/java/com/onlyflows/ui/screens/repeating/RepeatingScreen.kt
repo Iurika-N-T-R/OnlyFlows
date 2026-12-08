@@ -8,6 +8,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
 import androidx.compose.material.icons.outlined.Autorenew
+import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -32,7 +33,8 @@ private val RepeatBlue = Color(0xFF4A90D9)
 @Composable
 fun RepeatingScreen(
     onTaskClick: (String) -> Unit = {},
-    onBack: () -> Unit            = {},
+    /** A sidebar page like Today or Inbox: it opens the menu, it has nowhere to go "back" to. */
+    onOpenDrawer: () -> Unit      = {},
     viewModel: RepeatingViewModel = viewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -74,8 +76,8 @@ fun RepeatingScreen(
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
+                    IconButton(onClick = onOpenDrawer) {
+                        Icon(Icons.Outlined.Menu, contentDescription = "Menu")
                     }
                 },
                 colors = TopAppBarDefaults.largeTopAppBarColors(

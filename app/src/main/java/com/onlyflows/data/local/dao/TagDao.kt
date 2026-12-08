@@ -45,6 +45,14 @@ interface TagDao {
     """)
     fun observeUnused(): Flow<List<TagEntity>>
 
+    /** Takes a deleted tag off every task (tagIds is a comma-separated list). */
+    @Query("""
+        UPDATE tasks
+        SET tagIds = TRIM(REPLACE(',' || tagIds || ',', ',' || :tagId || ',', ','), ','), updatedAt = :now
+        WHERE (',' || tagIds || ',') LIKE ('%,' || :tagId || ',%')
+    """)
+    suspend fun removeFromTasks(tagId: String, now: String)
+
     @Query("SELECT COUNT(*) FROM tasks WHERE tagIds LIKE '%' || :tagId || '%' AND deletedAt IS NULL")
     fun observeUsageCount(tagId: String): Flow<Int>
 

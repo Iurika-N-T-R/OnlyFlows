@@ -6,6 +6,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
@@ -13,6 +17,7 @@ import com.onlyflows.MainActivity
 import com.onlyflows.OnlyFlowsApp
 import com.onlyflows.ui.components.sidebar.AppSidebar
 import com.onlyflows.ui.components.sidebar.navigateTab
+import com.onlyflows.ui.components.sidebar.navigateToProjectTop
 import com.onlyflows.ui.navigation.AppNavigation
 import com.onlyflows.ui.navigation.Screen
 import com.onlyflows.ui.overlays.QuickFindPopup
@@ -47,6 +52,18 @@ fun AdaptiveAppLayout(
         }
     }
 
+    // Undo for actions taken anywhere (delete from a task page, a project…)
+    LaunchedEffect(Unit) {
+        val app = context.applicationContext as OnlyFlowsApp
+        app.undoOffers.collect { offer ->
+            snackbarHostState.currentSnackbarData?.dismiss()
+            val result = snackbarHostState.showSnackbar(offer.message, actionLabel = "Undo", duration = SnackbarDuration.Long)
+            if (result == SnackbarResult.ActionPerformed) {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { offer.undo() }
+            }
+        }
+    }
+
     // Tablet-only: currently selected detail pane
     var detailPane by remember { mutableStateOf<DetailPane>(DetailPane.None) }
 
@@ -72,17 +89,11 @@ fun AdaptiveAppLayout(
 
     // Root Box — QuickFind overlay is placed LAST so it renders on top of everything
     Box(modifier = modifier) {
-        SnackbarHost(
-            hostState = snackbarHostState,
-            modifier  = Modifier.align(Alignment.BottomCenter),
-        )
         if (isTablet) {
             Row(modifier = Modifier.fillMaxSize()) {
                 // Column 1 — sidebar (fixed width)
                 // Projects always navigate in the middle NavHost; only tasks open the right pane
-                val navigateToProject = { id: String ->
-                    navController.navigate(Screen.ProjectDetail.createRoute(id))
-                }
+                val navigateToProject = { id: String -> navigateToProjectTop(navController, id) }
                 AppSidebar(
                     navController        = navController,
                     onProjectClick       = { navigateToProject(it) },
@@ -131,15 +142,18 @@ fun AdaptiveAppLayout(
 
             ModalNavigationDrawer(
                 drawerState   = drawerState,
+                // Drawer and screen are both white: a darker scrim plus a soft edge shadow keeps them apart
+                scrimColor    = Color.Black.copy(alpha = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) 0.6f else 0.45f),
                 drawerContent = {
                     ModalDrawerSheet(
+                        modifier             = Modifier.shadow(16.dp, DrawerDefaults.shape),
                         drawerContainerColor = MaterialTheme.colorScheme.surface,
                         drawerContentColor   = MaterialTheme.colorScheme.onSurface,
                     ) {
                         AppSidebar(
                             navController        = navController,
                             onProjectClick       = {
-                                navController.navigate(Screen.ProjectDetail.createRoute(it))
+                                navigateToProjectTop(navController, it)
                                 coroutineScope.launch { drawerState.close() }
                             },
                             onSettingsClick      = {
@@ -166,6 +180,12 @@ fun AdaptiveAppLayout(
             }
         }
 
+        // Above the screens (declared after them), clear of the gesture bar and the FAB row
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier  = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 72.dp),
+        )
+
         // QuickFind overlay — rendered LAST in the Box so it floats above all content
         if (showQuickFind) {
             QuickFindPopup(
@@ -177,7 +197,7 @@ fun AdaptiveAppLayout(
                 },
                 onProjectClick = { projectId ->
                     showQuickFind = false
-                    navController.navigate(Screen.ProjectDetail.createRoute(projectId))
+                    navigateToProjectTop(navController, projectId)
                 },
                 onShowMore     = { query ->
                     showQuickFind = false

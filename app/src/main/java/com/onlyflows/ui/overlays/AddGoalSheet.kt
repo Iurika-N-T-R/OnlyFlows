@@ -3,6 +3,7 @@ package com.onlyflows.ui.overlays
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -83,7 +84,7 @@ fun AddGoalSheet(
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true), onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -124,12 +125,13 @@ fun AddGoalSheet(
 
             // Frequency chips
             Text("Frequency", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Scrolls instead of squeezing: the last chip used to wrap letter by letter ("Ye/arl/y")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState())) {
                 GoalFrequency.entries.forEach { freq ->
                     FilterChip(
                         selected = frequency == freq,
                         onClick  = { frequency = freq },
-                        label    = { Text(freq.name.lowercase().replaceFirstChar { it.uppercase() }) },
+                        label    = { Text(freq.name.lowercase().replaceFirstChar { it.uppercase() }, maxLines = 1, softWrap = false) },
                     )
                 }
             }
@@ -154,7 +156,7 @@ fun AddGoalSheet(
             ) {
                 Icon(Icons.Outlined.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(deadline?.format(DateTimeFormatter.ofPattern("MMM d, yyyy")) ?: "Set deadline (optional)")
+                Text(deadline?.format(DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM)) ?: "Set deadline (optional)")
             }
 
             // Tags
@@ -168,16 +170,9 @@ fun AddGoalSheet(
 
             // Color picker
             Text("Color", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 goalColors.forEach { hex ->
-                    val c = runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrDefault(Color.Gray)
-                    Box(
-                        modifier = Modifier
-                            .size(if (colorHex == hex) 34.dp else 28.dp)
-                            .clip(CircleShape)
-                            .background(c)
-                            .clickable { colorHex = hex },
-                    )
+                    com.onlyflows.ui.components.Swatch(hex = hex, isSelected = colorHex.equals(hex, ignoreCase = true), onClick = { colorHex = hex })
                 }
             }
 

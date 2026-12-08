@@ -42,7 +42,8 @@ class ContentWriter(context: Context) {
     private fun same(a: String, b: String) = a.trim().equals(b.trim(), ignoreCase = true)
     private fun id(prefix: String) = "${prefix}_${UUID.randomUUID()}"
 
-    suspend fun write(batch: Batch): Summary = withContext(Dispatchers.IO) {
+    /** [intoProjectId]/[intoSectionId]: where loose tasks go (the list the user is in), Inbox when null. */
+    suspend fun write(batch: Batch, intoProjectId: String? = null, intoSectionId: String? = null): Summary = withContext(Dispatchers.IO) {
         created = 0; updated = 0; skipped = 0; lines.clear()
         tags = c.tagRepository.observeAll().first()
         val projects = c.projectRepository.observeAllItems().first().toMutableList()
@@ -91,8 +92,9 @@ class ContentWriter(context: Context) {
         }
 
         if (batch.tasks.isNotEmpty()) {
-            val loose = c.taskRepository.observeAll().first().filter { it.projectId == null }.toMutableList()
-            batch.tasks.forEach { writeTask(it, null, null, loose, null) }
+            val into = intoProjectId?.let { id -> projects.firstOrNull { it.id == id } }
+            val loose = c.taskRepository.observeAll().first().filter { it.projectId == into?.id }.toMutableList()
+            batch.tasks.forEach { writeTask(it, into?.id, intoSectionId.takeIf { into != null }, loose, into?.title) }
         }
         Summary(created, updated, skipped, lines.toList())
     }
@@ -196,8 +198,7 @@ val IMPORT_MIME_TYPES = arrayOf("application/json", "text/csv", "text/comma-sepa
 
 /** Imports text pasted from an AI assistant or anywhere else: same formats as a file, ```fences``` removed. */
 suspend fun importFromText(context: Context, pasted: String): ContentWriter.Summary = withContext(Dispatchers.IO) {
-    // Assistants wrap their answer in ```json … ```: keep what is inside the first fenced block.
-    val text = Regex("```[a-zA-Z]*\\s*\\n([\\s\\S]*?)```").find(pasted)?.groupValues?.get(1) ?: pasted
+    val text = unfence(pasted)
     try {
         val batch = FileImporter.parse(text.trim())
         if (batch.isEmpty) ContentWriter.Summary(lines = listOf("Nothing to import was found in the pasted text"))
@@ -206,3 +207,7 @@ suspend fun importFromText(context: Context, pasted: String): ContentWriter.Summ
         ContentWriter.Summary(lines = listOf("Could not import: ${e.message ?: e.javaClass.simpleName}"))
     }
 }
+
+/** Assistants wrap their answer in ```json … ```: keep what is inside the first fenced block. */
+fun unfence(pasted: String): String =
+    Regex("```[a-zA-Z]*\\s*\\n([\\s\\S]*?)```").find(pasted)?.groupValues?.get(1) ?: pasted

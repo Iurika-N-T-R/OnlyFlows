@@ -10,6 +10,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,7 +85,7 @@ fun DateTrackerScreen(
             )
         },
         floatingActionButton = {
-            FlowFab(onClick = { viewModel.onEvent(DateTrackerEvent.ShowAddSheet) })
+            FlowFab(onClick = { viewModel.onEvent(DateTrackerEvent.ShowAddSheet) }, contentDescription = "New tracker")
         },
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
@@ -232,7 +235,7 @@ private fun TrackerCard(
         modifier = modifier
             .fillMaxWidth()
             .combinedClickable(
-                onClick      = {},
+                onClick      = onEdit,
                 onLongClick  = { showMenu = true },
             ),
     ) {
@@ -387,11 +390,13 @@ private fun AddDateTrackerSheet(
     var dateText by remember(state.draftDate) {
         mutableStateOf(state.draftDate?.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) ?: "")
     }
+    var dateError by remember { mutableStateOf(false) }
     fun commitDateText(raw: String) {
-        runCatching {
-            val d = java.time.LocalDate.parse(raw, DateTimeFormatter.ofPattern("dd/MM/yyyy"))
-            onEvent(DateTrackerEvent.SetDraftDate(d))
-        }
+        val d = runCatching {
+            java.time.LocalDate.parse(raw, DateTimeFormatter.ofPattern("dd/MM/uuuu").withResolverStyle(java.time.format.ResolverStyle.STRICT))
+        }.getOrNull()
+        dateError = d == null
+        if (d != null) onEvent(DateTrackerEvent.SetDraftDate(d))
     }
 
     if (showDatePicker) {
@@ -418,6 +423,7 @@ private fun AddDateTrackerSheet(
     }
 
     ModalBottomSheet(
+        sheetState       = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
         onDismissRequest = onDismiss,
         containerColor   = MaterialTheme.colorScheme.surface,
         dragHandle       = null,
@@ -425,8 +431,9 @@ private fun AddDateTrackerSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .statusBarsPadding()
+                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
+                .imePadding()
                 .padding(20.dp),
         ) {
             Row(
@@ -471,11 +478,17 @@ private fun AddDateTrackerSheet(
             OutlinedTextField(
                 value         = dateText,
                 onValueChange = { v ->
-                    dateText = v
-                    if (v.length == 10) commitDateText(v)
+                    // Digits only; the slashes are put in for you (the number pad has none)
+                    val digits = v.filter { it.isDigit() }.take(8)
+                    dateText = buildString {
+                        digits.forEachIndexed { i, c -> if (i == 2 || i == 4) append('/'); append(c) }
+                    }
+                    if (digits.length == 8) commitDateText(dateText) else dateError = false
                 },
                 label         = { Text("Date (dd/mm/yyyy)") },
                 placeholder   = { Text("17/05/1999") },
+                isError       = dateError,
+                supportingText = if (dateError) ({ Text("This date does not exist") }) else null,
                 singleLine    = true,
                 modifier      = Modifier.fillMaxWidth(),
                 trailingIcon  = {
@@ -491,7 +504,7 @@ private fun AddDateTrackerSheet(
             // Category chips
             Text("Category", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                 DateTrackerCategory.entries.forEach { cat ->
                     FilterChip(
                         selected = state.draftCategory == cat,

@@ -180,8 +180,8 @@ fun AppNavigation(
 
         composable(Screen.Repeating.route) {
             com.onlyflows.ui.screens.repeating.RepeatingScreen(
-                onTaskClick = { navigateToTask(it) },
-                onBack      = { navController.popBackStack() },
+                onTaskClick  = { navigateToTask(it) },
+                onOpenDrawer = onOpenDrawer,
             )
         }
 

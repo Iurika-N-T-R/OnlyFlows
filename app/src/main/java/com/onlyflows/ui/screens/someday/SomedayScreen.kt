@@ -137,6 +137,9 @@ fun SomedayScreen(
                 onMove   = { viewModel.onEvent(SomedayEvent.ShowMoveSheet) },
                 onDelete = { viewModel.onEvent(SomedayEvent.DeleteSelected(state.selectedTaskIds)) },
                 onMore   = { viewModel.onEvent(SomedayEvent.ShowBulkMore) },
+                onClear       = { viewModel.onEvent(SomedayEvent.ClearSelection) },
+                onSelectAll   = { (state.tasks).map { it.id }.filter { it !in state.selectedTaskIds }.forEach { viewModel.onEvent(SomedayEvent.ToggleSelect(it)) } },
+                allSelected   = (state.tasks).all { it.id in state.selectedTaskIds },
             )
         },
         snackbarHost   = { SnackbarHost(snackbarHostState) },
@@ -153,7 +156,8 @@ fun SomedayScreen(
             if (!isSelectionMode && (state.tags.isNotEmpty() || state.completedTasks.isNotEmpty())) {
                 item(key = "filter_bar") {
                     TaskFilterBar(
-                        availableTags        = state.tags,
+                        // Only tags some task here wears: a chip that can only empty the list is noise
+                        availableTags        = state.tags.filter { t -> t.id in state.activeTagFilter || state.tasks.any { t.id in it.tagIds } },
                         activeTagFilter      = state.activeTagFilter,
                         activePriorityFilter = state.activePriorityFilter,
                         onToggleTag          = { viewModel.onEvent(SomedayEvent.ToggleTagFilter(it)) },

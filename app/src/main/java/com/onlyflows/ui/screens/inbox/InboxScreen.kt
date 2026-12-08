@@ -133,6 +133,9 @@ fun InboxScreen(
                 onMove   = { viewModel.onEvent(InboxEvent.ShowMoveSheet) },
                 onDelete = { viewModel.onEvent(InboxEvent.DeleteSelected(state.selectedTaskIds)) },
                 onMore   = { viewModel.onEvent(InboxEvent.ShowBulkMore) },
+                onClear       = { viewModel.onEvent(InboxEvent.ClearSelection) },
+                onSelectAll   = { (state.tasks).map { it.id }.filter { it !in state.selectedTaskIds }.forEach { viewModel.onEvent(InboxEvent.ToggleSelect(it)) } },
+                allSelected   = (state.tasks).all { it.id in state.selectedTaskIds },
             )
         },
         snackbarHost   = { SnackbarHost(snackbarHostState) },

@@ -136,10 +136,11 @@ class ProjectRepository(
     }
 
     suspend fun delete(id: String) {
+        val title = projectDao.getById(id)?.title ?: id
         tombstone(id, "projects")
         projectDao.delete(id)
         syncDao.softDeleteOfDeletedProjects(LocalDateTime.now().toString())
-        log(ActionType.PROJECT_DELETED, id, id)
+        log(ActionType.PROJECT_DELETED, id, title)
         onTaskMutated()
     }
 
@@ -182,8 +183,9 @@ class ProjectRepository(
                 changedAt = LocalDateTime.now().toString(),
             )
         )
-        projectDao.getById(id)?.let { lanSyncWriter.writeProject(it) }
-        log(ActionType.PROJECT_STATUS_CHANGED, id, id, extra = status.name)
+        val project = projectDao.getById(id)
+        project?.let { lanSyncWriter.writeProject(it) }
+        log(ActionType.PROJECT_STATUS_CHANGED, id, project?.title ?: id, extra = status.name)
     }
 
     suspend fun insertSection(section: Section) {
@@ -267,6 +269,7 @@ class TagRepository(
         val now = LocalDateTime.now()
         syncDao.insertTombstone(DeletedEntityEntity("tomb_$id", "tags", id, now))
         lanSyncWriter.writeTombstone("tags", id, now)
+        tagDao.removeFromTasks(id, now.toString())
         tagDao.delete(id)
     }
 

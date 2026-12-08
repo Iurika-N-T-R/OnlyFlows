@@ -17,6 +17,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -147,9 +149,9 @@ private fun SwatchGrid(
     onSelect: (String) -> Unit,
     onLongPress: ((String) -> Unit)? = null,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         colors.chunked(9).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 row.forEach { hex ->
                     Swatch(
                         hex        = hex,
@@ -164,25 +166,37 @@ private fun SwatchGrid(
 }
 
 @Composable
-private fun Swatch(
+/** One palette colour: a smooth disc, selection ring outside it. Shared by every palette in the app. */
+fun Swatch(
     hex: String,
     isSelected: Boolean,
     onClick: () -> Unit,
     onRemove: (() -> Unit)? = null,
 ) {
     val color = parseHexColor(hex)
+    val ring = MaterialTheme.colorScheme.onSurface
+    val hairline = MaterialTheme.colorScheme.outline
     Box(contentAlignment = Alignment.Center) {
         Box(
             contentAlignment = Alignment.Center,
+            // One smooth anti-aliased disc. The old clip + fill + half-transparent border stacked three
+            // edges on the same circle: a pale halo of the swatch's own colour and a jagged rim.
+            // Selection is a ring drawn *outside* the disc, with a gap, so it never mixes with the colour.
             modifier = Modifier
-                .size(30.dp)
+                .size(36.dp)
                 .clip(CircleShape)
-                .background(color)
-                .then(
-                    if (isSelected) Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
-                    else Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), CircleShape)
-                )
-                .clickable(onClick = onClick),
+                .clickable(onClick = onClick)
+                .drawBehind {
+                    val r = size.minDimension / 2f
+                    if (isSelected) {
+                        drawCircle(ring, radius = r - 1.dp.toPx(), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+                    }
+                    drawCircle(color, radius = r - 3.dp.toPx())
+                    // Near-white swatches would vanish on a white sheet: give only those a hairline
+                    if (color.luminance() > 0.85f) {
+                        drawCircle(hairline, radius = r - 3.dp.toPx(), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+                    }
+                },
         ) {
             if (isSelected) {
                 Icon(

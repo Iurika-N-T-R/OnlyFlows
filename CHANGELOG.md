@@ -5,6 +5,49 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/).
 
 ---
 
+## [0.88.0] — 2026-12-08 · Presse-papiers intelligent, navigation et sécurité des données
+
+### Ajouté
+
+- **Presse-papiers intelligent.** Quand on revient dans l'app avec un JSON d'import OnlyFlows copié (réponse d'un assistant IA, fichier…), l'app propose de l'importer directement, avec le résumé de ce qu'il contient. Le JSON doit être valide et avoir la forme d'un import ; tout le reste est ignoré. Un même JSON n'est proposé qu'une fois. Le presse-papiers n'est lu que quand l'app a le focus, seulement s'il a changé, jamais s'il est marqué sensible (mots de passe). Désactivable dans Settings → Smart clipboard.
+- **« When » : Tomorrow et Pick a date…** pour planifier une tâche un jour précis.
+- **Duplicate** dans le menu ⋮ d'une tâche, **Archive** et **Delete** dans le menu ⋯ d'un projet.
+- **« Undo »** après la suppression ou la duplication d'une tâche, sur l'écran suivant.
+- **Mode sélection** : « Select all » et une croix pour quitter.
+- **Objectifs** : un champ « Amount » à chaque entrée, qui fait avancer le compteur.
+- **Impact « Medium ».**
+
+### Modifié
+
+- **Retour après un projet ouvert depuis le menu** : il ramène à Today au lieu de repasser par chaque projet ouvert avant.
+- **Anytime / Someday** : une tâche de projet sans date va dans Anytime ; Someday ne contient plus que ce qu'on y met soi-même (avant, toute tâche de projet sans priorité tombait dans Someday).
+- **Projet terminé** : quand toutes ses tâches sont cochées, l'app demande « Mark as done? » au lieu de le fermer d'office ; décocher une tâche lui rend son statut précédent.
+- **Toucher une tâche ouvre toujours sa fiche** ; un chevron à part déplie les sous-tâches.
+- **Un projet archivé** disparaît aussi de Today, Anytime, Upcoming et des widgets.
+- **Upcoming** montre aussi les tâches de Today et celles planifiées avec « When ».
+- **Un projet créé s'ouvre directement.**
+- **Confirmation** avant de supprimer un tag utilisé, « Remove all », supprimer une section, archiver ou supprimer un projet, supprimer définitivement depuis la Corbeille.
+- **Feuilles et formulaires** : toutes s'ouvrent en entier et défilent, le bouton reste au-dessus du clavier, la touche ✓ valide, le titre reçoit le focus ; les sous-tâches s'enchaînent avec Entrée.
+- **Thème** : les feuilles Tags, Move et Date suivent le thème clair ; contours, chevrons et interrupteurs éteints plus lisibles ; pastilles de couleur nettes, sans halo.
+- **Notes** : une liste continue après Entrée, « - [ ] » s'affiche comme une case.
+- **Textes** : interface en anglais partout, dates localisées, « Area » pour les dossiers de projets, « Tomorrow » ou le jour au lieu de « 1d ».
+- **Corbeille** : projet d'origine affiché, vrai bouton « Restore ».
+
+### Corrigé
+
+- **Une connexion LAN coupée faisait planter l'app** (« Broken pipe »).
+- **L'ajout de plusieurs lignes depuis une liste** envoyait les tâches dans Inbox.
+- **Un tag créé depuis une tâche** n'était pas appliqué.
+- **Le glisser-déposer des tags** (ordre et dossier) n'était pas enregistré.
+- **Supprimer un tag** le laissait accroché aux tâches.
+- **Les entrées d'un objectif** ne faisaient pas avancer son compteur.
+- **Le journal d'activité** affichait des identifiants internes et des statuts bruts.
+- **Dates & Countdowns** : une date tapée à la main était refusée sans message ; les « / » s'ajoutent maintenant tout seuls.
+- **Statistics** comptait une tâche cochée puis décochée.
+- **La barre de notification** (retards, Undo) était cachée sous le contenu.
+
+---
+
 ## [0.87.0] — 2026-11-18 · Synchronisation LAN chiffrée, données protégées
 
 ### Sécurité

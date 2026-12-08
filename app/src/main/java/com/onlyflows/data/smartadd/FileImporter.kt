@@ -33,6 +33,23 @@ object FileImporter {
         return plain(body)
     }
 
+    /**
+     * The import batch held by [text] when it is a complete, valid JSON shaped like an OnlyFlows import
+     * (an object holding projects / lists / notebooks / tasks / notes, or an array of objects), else null.
+     * Stricter than [parse], which also reads any text as tasks: this one sees through the clipboard.
+     */
+    fun importJson(text: String): Batch? {
+        val body = text.removePrefix("﻿").trim()
+        val root = runCatching { JSONTokener(body).let { t -> t.nextValue().takeIf { !t.more() } } }.getOrNull()
+        val shaped = when (root) {
+            is JSONObject -> listOf("projects", "lists", "checklists", "notebooks", "noteLists", "tasks", "todos", "notes").any { root.arr(it) != null }
+            is JSONArray -> root.length() > 0 && root.items().all { it is JSONObject }
+            else -> false
+        }
+        if (!shaped) return null
+        return runCatching { json(body) }.getOrNull()?.takeUnless { it.isEmpty }
+    }
+
     // ── shared helpers ────────────────────────────────────────────────────────
 
     /** "Échéance" → "echeance": keys and columns match without case, accents, spaces or _ -. */

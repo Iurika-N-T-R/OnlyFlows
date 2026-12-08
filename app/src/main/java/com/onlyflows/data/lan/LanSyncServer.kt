@@ -31,7 +31,8 @@ class LanSyncServer(private val port: Int, private val coordinator: LanSyncCoord
                     runCatching {
                         val client = serverSocket?.accept() ?: return@runCatching
                         if (clients.incrementAndGet() > MAX_CLIENTS) { clients.decrementAndGet(); client.close(); return@runCatching }
-                        Thread { try { handleClient(client) } finally { clients.decrementAndGet() } }.also { it.isDaemon = true }.start()
+                        // A peer that hangs up or times out (broken pipe, read timeout) must only drop its connection, never crash the app
+                        Thread { try { runCatching { handleClient(client) } } finally { clients.decrementAndGet() } }.also { it.isDaemon = true }.start()
                     }
                 }
             }

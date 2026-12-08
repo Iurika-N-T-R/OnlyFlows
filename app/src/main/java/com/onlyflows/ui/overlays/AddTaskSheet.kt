@@ -82,6 +82,9 @@ fun AddTaskSheet(
     onAddReminderForTask: ((taskId: String, at: LocalDateTime, locationId: String?, recurrence: ReminderRecurrence) -> Unit)? = null,
     onDismiss: () -> Unit,
     onTaskCreated: ((taskId: String) -> Unit)? = null,
+    /** The list the sheet was opened from: several lines typed at once are added there, not to Inbox. */
+    intoProjectId: String? = null,
+    intoSectionId: String? = null,
 ) {
     var taskId   by remember { mutableStateOf(UUID.randomUUID().toString()) }
     var title    by remember { mutableStateOf("") }
@@ -196,7 +199,7 @@ fun AddTaskSheet(
         val appContext = context.applicationContext
         // Outlives the sheet, which closes right away
         CoroutineScope(Dispatchers.Main).launch {
-            val sum = ContentWriter(appContext).write(b)
+            val sum = ContentWriter(appContext).write(b, intoProjectId, intoSectionId)
             Toast.makeText(appContext, if (sum.lines.size == 1) sum.lines[0] else sum.text, Toast.LENGTH_SHORT).show()
         }
         return true
@@ -208,6 +211,7 @@ fun AddTaskSheet(
     val selectedSection: Section? = selectedProject?.sections?.find { it.id == selectedSectionId }
 
     ModalBottomSheet(
+        sheetState       = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
         onDismissRequest = onDismiss,
         containerColor   = MaterialTheme.colorScheme.surface,
         shape            = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
@@ -464,8 +468,8 @@ fun AddTaskSheet(
                             val (iconRes, dayLabel) = when {
                                 effGroup == TaskGroup.THIS_EVENING -> R.drawable.ic_nav_evening to "This Evening"
                                 effDate == today                   -> R.drawable.ic_nav_today   to "Today"
-                                effDate == today.plusDays(1)       -> R.drawable.ic_nav_anytime to "Tomorrow"
-                                effDate != null                    -> R.drawable.ic_nav_anytime to effDate.format(DateTimeFormatter.ofPattern("EEE d MMM"))
+                                effDate == today.plusDays(1)       -> R.drawable.ic_nav_upcoming to "Tomorrow"
+                                effDate != null                    -> R.drawable.ic_nav_upcoming to effDate.format(DateTimeFormatter.ofPattern("EEE d MMM"))
                                 effGroup == TaskGroup.TODAY        -> R.drawable.ic_nav_today   to "Today"
                                 effGroup == TaskGroup.SOMEDAY      -> R.drawable.ic_nav_someday to "Someday"
                                 effGroup == TaskGroup.ANYTIME      -> R.drawable.ic_nav_anytime to "Anytime"

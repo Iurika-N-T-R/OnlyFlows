@@ -123,6 +123,15 @@ fun StatisticsScreen(
                         .fillMaxWidth()
                         .height(160.dp),
                 )
+                // The bars have no axis: say the number they stand for
+                val total = state.dailyCompletions.sumOf { it.count }
+                val peak  = state.dailyCompletions.maxOfOrNull { it.count } ?: 0
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "$total completed in the last ${state.selectedPeriodDays} days" + if (peak > 0) " · best day: $peak" else "",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
 
             item {

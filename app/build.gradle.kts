@@ -14,8 +14,8 @@ android {
         applicationId = "com.onlyflows"
         minSdk = 26
         targetSdk = 35
-        versionCode = 131
-        versionName = "0.87.0"
+        versionCode = 132
+        versionName = "0.88.0"
     }
 
     signingConfigs {
@@ -113,4 +113,5 @@ dependencies {
     implementation(libs.play.services.location)
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303") // real org.json for JVM tests (Android stubs it)
 }

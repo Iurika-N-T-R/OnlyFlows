@@ -232,6 +232,9 @@ fun TodayScreen(
                 onMove        = { viewModel.onEvent(TodayEvent.ShowMoveSheet) },
                 onDelete      = { viewModel.onEvent(TodayEvent.DeleteSelected(state.selectedTaskIds)) },
                 onMore        = { viewModel.onEvent(TodayEvent.ShowMoreSheet) },
+                onClear       = { viewModel.onEvent(TodayEvent.ClearSelection) },
+                onSelectAll   = { (state.overdueTasks + state.todayTasks + state.eveningTasks).map { it.id }.filter { it !in state.selectedTaskIds }.forEach { viewModel.onEvent(TodayEvent.ToggleSelect(it)) } },
+                allSelected   = (state.overdueTasks + state.todayTasks + state.eveningTasks).all { it.id in state.selectedTaskIds },
             )
         },
         snackbarHost   = { SnackbarHost(snackbarHostState) },

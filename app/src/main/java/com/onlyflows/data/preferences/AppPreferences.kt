@@ -33,12 +33,18 @@ class AppPreferences(private val context: Context) {
     private val FONT_SCALE     = floatPreferencesKey("font_scale")
     private val RSS_INTERVAL   = longPreferencesKey("rss_refresh_interval_minutes")
     private val SAVED_COLORS   = stringPreferencesKey("saved_colors")
+    private val SMART_CLIPBOARD = booleanPreferencesKey("smart_clipboard")
 
     val themeMode: Flow<ThemeMode> = context.appDataStore.data
         .map { ThemeMode.valueOf(it[THEME_MODE] ?: ThemeMode.SYSTEM.name) }
 
     suspend fun setThemeMode(mode: ThemeMode) =
         context.appDataStore.edit { it[THEME_MODE] = mode.name }
+
+    val smartClipboard: Flow<Boolean> = context.appDataStore.data.map { it[SMART_CLIPBOARD] ?: true }
+
+    suspend fun setSmartClipboard(enabled: Boolean) =
+        context.appDataStore.edit { it[SMART_CLIPBOARD] = enabled }
 
     val use24hFormat: Flow<Boolean> = context.appDataStore.data.map { it[USE_24H_FORMAT] ?: true }
 

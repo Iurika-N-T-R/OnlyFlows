@@ -46,6 +46,8 @@ data class ChildPreview(
 
 data class ProjectDetailUiState(
     val project: Project?                        = null,
+    /** Every task is done: ask before marking the whole project done (never silently). */
+    val askMarkDone: Boolean                     = false,
     val tasksBySection: Map<String?, List<Task>> = emptyMap(),
     val tags: List<Tag>                          = emptyList(),
     val allProjects: List<Project>               = emptyList(),
@@ -83,6 +85,7 @@ data class ProjectDetailUiState(
 private const val PREVIEW_ITEMS = 5
 
 sealed interface ProjectDetailEvent {
+    data class AnswerMarkDone(val markDone: Boolean)                    : ProjectDetailEvent
     data class CompleteChildTask(val taskId: String)                    : ProjectDetailEvent
     data class ToggleComplete(val taskId: String, val current: Boolean) : ProjectDetailEvent
     data class ToggleSelect(val taskId: String)                         : ProjectDetailEvent
@@ -110,6 +113,7 @@ sealed interface ProjectDetailEvent {
     data class ToggleTagFilter(val tagId: String)                  : ProjectDetailEvent
     data class SetPriorityFilter(val priority: TaskPriority?)  : ProjectDetailEvent
     data object Archive                                        : ProjectDetailEvent
+    data object DeleteProject                                  : ProjectDetailEvent
     data object ShowMoveSheet                                                  : ProjectDetailEvent
     data object HideMoveSheet                                                  : ProjectDetailEvent
     data class MoveSelected(val projectId: String?, val sectionId: String?)    : ProjectDetailEvent
@@ -161,6 +165,8 @@ class ProjectDetailViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _uiState = MutableStateFlow(ProjectDetailUiState())
     val uiState: StateFlow<ProjectDetailUiState> = _uiState.asStateFlow()
+    /** Status the project had when it was marked Done here, restored if a task is reopened. */
+    private var statusBeforeDone: ProjectStatus? = null
 
     init {
         // Ticker: only runs while a project timer is active; stops automatically when idle
@@ -341,17 +347,23 @@ class ProjectDetailViewModel(app: Application) : AndroidViewModel(app) {
                 }
 
                 if (newCompleted) {
-                    // Task was just marked complete — check if all tasks are now done
+                    // Every task done: offer to close the project, the user decides
                     if (updatedTasks.isNotEmpty() && updatedTasks.all { it.isCompleted }
                         && project.status != ProjectStatus.DONE
                     ) {
-                        projectRepo.updateStatus(project.id, ProjectStatus.DONE)
+                        _uiState.update { it.copy(askMarkDone = true) }
                     }
-                } else {
-                    // Task was unchecked — if project was DONE, revert to IN_PROGRESS
-                    if (project.status == ProjectStatus.DONE) {
-                        projectRepo.updateStatus(project.id, ProjectStatus.IN_PROGRESS)
-                    }
+                } else if (project.status == ProjectStatus.DONE) {
+                    // A task reopened in a done project: back to the status it had before Done
+                    projectRepo.updateStatus(project.id, statusBeforeDone ?: ProjectStatus.IN_PROGRESS)
+                }
+            }
+            is ProjectDetailEvent.AnswerMarkDone -> viewModelScope.launch {
+                _uiState.update { it.copy(askMarkDone = false) }
+                val project = _uiState.value.project ?: return@launch
+                if (event.markDone && project.status != ProjectStatus.DONE) {
+                    statusBeforeDone = project.status
+                    projectRepo.updateStatus(project.id, ProjectStatus.DONE)
                 }
             }
             is ProjectDetailEvent.ToggleSelect   -> toggleSelect(event.taskId)
@@ -448,6 +460,10 @@ class ProjectDetailViewModel(app: Application) : AndroidViewModel(app) {
             is ProjectDetailEvent.Archive -> viewModelScope.launch {
                 val project = _uiState.value.project ?: return@launch
                 projectRepo.archive(project.id)
+            }
+            is ProjectDetailEvent.DeleteProject -> viewModelScope.launch {
+                val project = _uiState.value.project ?: return@launch
+                projectRepo.delete(project.id)
             }
             ProjectDetailEvent.ShowMoveSheet -> _uiState.update { it.copy(showMoveSheet = true) }
             ProjectDetailEvent.HideMoveSheet -> _uiState.update { it.copy(showMoveSheet = false) }
@@ -653,6 +669,9 @@ class ProjectDetailViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             ids.forEach { taskRepo.softDelete(it) }
             _uiState.update { it.copy(selectedTaskIds = emptySet()) }
+            getApplication<OnlyFlowsApp>().offerUndo(if (ids.size == 1) "Task deleted" else "${ids.size} tasks deleted") {
+                ids.forEach { taskRepo.restoreFromTrash(it) }
+            }
         }
     }
 

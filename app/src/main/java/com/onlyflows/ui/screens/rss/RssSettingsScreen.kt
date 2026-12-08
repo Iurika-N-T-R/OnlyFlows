@@ -261,7 +261,7 @@ private fun AddFeedSheet(
     val colors = listOf("#FF6B35","#4A90D9","#39A59A","#8B5CF6","#FF9500","#FF2D55","#4DBE60","#FF6B6B")
     var selectedColor by remember { mutableStateOf(colors.first()) }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true), onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -329,23 +329,9 @@ private fun AddFeedSheet(
 
             // Color picker
             Text("Color", style = MaterialTheme.typography.labelMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 colors.forEach { hex ->
-                    val c = runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrElse { Color.Gray }
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .background(c)
-                            .then(
-                                if (hex == selectedColor)
-                                    Modifier.padding(3.dp)
-                                        .clip(CircleShape)
-                                        .background(Color.White.copy(alpha = 0.4f))
-                                else Modifier
-                            )
-                            .clickable { selectedColor = hex },
-                    )
+                    com.onlyflows.ui.components.Swatch(hex = hex, isSelected = hex.equals(selectedColor, ignoreCase = true), onClick = { selectedColor = hex })
                 }
             }
 
@@ -378,7 +364,7 @@ private fun EditFeedSheet(
     val colors = listOf("#FF6B35","#4A90D9","#39A59A","#8B5CF6","#FF9500","#FF2D55","#4DBE60","#FF6B6B")
     var selectedColor by remember { mutableStateOf(feed.colorHex) }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true), onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -437,21 +423,9 @@ private fun EditFeedSheet(
             }
 
             Text("Color", style = MaterialTheme.typography.labelMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 colors.forEach { hex ->
-                    val c = runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrElse { Color.Gray }
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .background(c)
-                            .then(
-                                if (hex == selectedColor)
-                                    Modifier.padding(3.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.4f))
-                                else Modifier
-                            )
-                            .clickable { selectedColor = hex },
-                    )
+                    com.onlyflows.ui.components.Swatch(hex = hex, isSelected = hex.equals(selectedColor, ignoreCase = true), onClick = { selectedColor = hex })
                 }
             }
 

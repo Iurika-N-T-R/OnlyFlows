@@ -95,7 +95,7 @@ class UpcomingViewModel(app: Application) : AndroidViewModel(app) {
     private val _uiState = MutableStateFlow(UpcomingUiState())
     val uiState: StateFlow<UpcomingUiState> = _uiState.asStateFlow()
 
-    private val dayFmt   = DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH)
+    private val dayFmt   = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
     private val weekFmt  = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
     private val monthFmt = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
 
@@ -125,7 +125,16 @@ class UpcomingViewModel(app: Application) : AndroidViewModel(app) {
                     val reminders = reminders
                 }
             }.collect { snapshot ->
-                allTasks = snapshot.tasks
+                // Also what is planned without a due date: Today/This Evening tasks and tasks with a
+                // "When" date, so this view agrees with Today
+                val today = LocalDate.now()
+                val dueIds = snapshot.tasks.map { it.id }.toSet()
+                allTasks = snapshot.tasks + snapshot.fullTasks.filter { t ->
+                    t.id !in dueIds && !t.isCompleted && !t.isArchived && t.dueDate == null &&
+                        (t.scheduledGroup == com.onlyflows.domain.model.TaskGroup.TODAY ||
+                         t.scheduledGroup == com.onlyflows.domain.model.TaskGroup.THIS_EVENING ||
+                         (t.startDate != null && !t.startDate.isBefore(today)))
+                }
                 allTags  = snapshot.tags
                 checklistItemsById = snapshot.fullTasks.flatMap { it.checklistItems }.associateBy { it.id }
                 taskTitlesById     = snapshot.fullTasks.associate { it.id to it.title }
@@ -177,7 +186,7 @@ class UpcomingViewModel(app: Application) : AndroidViewModel(app) {
     private fun recompute() {
         val mode       = _uiState.value.viewMode
         val today      = LocalDate.now()
-        val tasksByDate = allTasks.groupBy { it.dueDate }
+        val tasksByDate = allTasks.groupBy { it.dueDate ?: it.startDate?.takeIf { d -> !d.isBefore(today) } ?: today }
         val checklistReminderRowsByDate = checklistReminders
             .mapNotNull { reminder ->
                 val item = checklistItemsById[reminder.checklistItemId] ?: return@mapNotNull null
