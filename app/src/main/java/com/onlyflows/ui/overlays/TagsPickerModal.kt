@@ -12,6 +12,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.*
@@ -30,6 +31,7 @@ import com.onlyflows.ui.components.TagChip
 import com.onlyflows.ui.components.byFolder
 import com.onlyflows.ui.components.matching
 import com.onlyflows.ui.theme.OnlyFlowsTheme
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -45,6 +47,29 @@ fun TagsPickerModal(
     // A deleted tag can linger in a task's ids (sync from another device): count only real ones
     val liveSelected = selectedTagIds.filter { id -> allTags.any { it.id == id } }
     var pendingDelete by remember { mutableStateOf<Tag?>(null) }
+    // Colour and folder are edited right here, with the same form as Settings → Tags
+    var editing by remember { mutableStateOf<Tag?>(null) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val tagRepo = remember { (context.applicationContext as com.onlyflows.OnlyFlowsApp).container.tagRepository }
+    val scope = rememberCoroutineScope()
+    val storedFolders by com.onlyflows.data.preferences.TagFolderStore.observe(context).collectAsState()
+    editing?.let { tag ->
+        val known = remember(allTags, storedFolders) {
+            (allTags.mapNotNull { it.groupName?.takeIf { n -> n.isNotBlank() } } + storedFolders).distinct().sortedBy { it.lowercase() }
+        }
+        com.onlyflows.ui.screens.tags.TagEditDialog(
+            title         = "Edit Tag",
+            initialName   = tag.name,
+            initialColor  = tag.colorHex,
+            initialFolder = tag.groupName ?: "",
+            knownFolders  = known,
+            onConfirm     = { name, color, folder ->
+                scope.launch { tagRepo.update(tag.copy(name = name, colorHex = color, groupName = folder, updatedAt = java.time.LocalDateTime.now())) }
+                editing = null
+            },
+            onDismiss     = { editing = null },
+        )
+    }
     var query      by remember { mutableStateOf("") }
     // Folders a user explicitly closed. Searching ignores this so no match stays hidden.
     var collapsedFolders by remember { mutableStateOf(setOf<String>()) }
@@ -191,6 +216,15 @@ fun TagsPickerModal(
                             Spacer(Modifier.width(8.dp))
                             TagChip(tag = tag)
                             Spacer(Modifier.weight(1f))
+                            IconButton(onClick = { editing = tag }, modifier = Modifier.size(32.dp)) {
+                                Icon(
+                                    imageVector        = Icons.Outlined.Edit,
+                                    contentDescription = "Edit tag",
+                                    tint               = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier           = Modifier.size(16.dp),
+                                )
+                            }
+                            Spacer(Modifier.width(4.dp))
                             IconButton(
                                 onClick  = { pendingDelete = tag },
                                 modifier = Modifier.size(32.dp),

@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.material.icons.outlined.Edit
@@ -42,7 +43,7 @@ import com.onlyflows.ui.components.parseTagColor
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
-private val TAG_PALETTE = listOf(
+internal val TAG_PALETTE = listOf(
     "#EF4444", // Red
     "#F97316", // Orange
     "#F59E0B", // Amber
@@ -68,6 +69,19 @@ fun TagsScreen(
     ),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
+    // Folders created empty (no tag yet). Once a tag carries the name it is an ordinary folder.
+    val storedFolders by com.onlyflows.data.preferences.TagFolderStore.observe(context).collectAsStateWithLifecycle()
+    val usedFolders = remember(state.tags) { state.tags.folderNames() }
+    val emptyFolders = remember(storedFolders, usedFolders) {
+        storedFolders.filter { f -> usedFolders.none { it.equals(f, ignoreCase = true) } }.sortedBy { it.lowercase() }
+    }
+    LaunchedEffect(usedFolders, storedFolders) {
+        storedFolders.filter { f -> usedFolders.any { it.equals(f, ignoreCase = true) } }
+            .forEach { com.onlyflows.data.preferences.TagFolderStore.remove(context, it) }
+    }
+    var showNewFolder by remember { mutableStateOf(false) }
 
     var showCreateDialog by remember { mutableStateOf(false) }
     var editingTag       by remember { mutableStateOf<Tag?>(null) }
@@ -83,6 +97,11 @@ fun TagsScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { showNewFolder = true }) {
+                        Icon(Icons.Outlined.CreateNewFolder, "New folder")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -141,12 +160,19 @@ fun TagsScreen(
 
             // Folder headers and tags share one flat list so a tag can be dragged into
             // another folder: on drop each tag takes the folder of the header above it.
-            val serverRows: List<Any> = remember(state.tags) {
+            val serverRows: List<Any> = remember(state.tags, emptyFolders) {
+                val folders = state.tags.byFolder()
+                // Named folders (with tags or still empty) alphabetically, ungrouped tags last
+                val named = (folders.filter { it.name != null }.map { it.name!! to it.tags } +
+                        emptyFolders.map { it to emptyList<Tag>() })
+                    .sortedBy { it.first.lowercase() }
                 buildList {
-                    state.tags.byFolder().forEach { folder ->
-                        add(FolderRowKey(folder.name))
-                        addAll(folder.tags)
+                    named.forEach { (name, tags) ->
+                        add(FolderRowKey(name))
+                        if (tags.isEmpty()) add(EmptyFolderHint(name))
+                        addAll(tags)
                     }
+                    folders.firstOrNull { it.name == null }?.let { add(FolderRowKey(null)); addAll(it.tags) }
                 }
             }
             var rows by remember(serverRows) { mutableStateOf(serverRows) }
@@ -189,7 +215,7 @@ fun TagsScreen(
                 }
             }
 
-            if (state.tags.isEmpty()) {
+            if (state.tags.isEmpty() && emptyFolders.isEmpty()) {
                 com.onlyflows.ui.components.EmptyState(
                     title    = "No tags yet",
                     subtitle = "Tap + to create one. Give it a folder to group related tags.",
@@ -200,14 +226,27 @@ fun TagsScreen(
             LazyColumn(state = listState, modifier = Modifier.fillMaxWidth()) {
                 rows.forEach { row ->
                     when (row) {
-                        is FolderRowKey -> item(key = tagsRowKey(row)) {
+                        // Headers and the "empty" line are drop targets too (no handle, so they don't move):
+                        // without that a tag could not be dragged up into the folder above.
+                        is FolderRowKey -> item(key = tagsRowKey(row)) { ReorderableItem(reorderState, key = tagsRowKey(row)) { _ ->
                             TagFolderHeader(
                                 name     = row.name,
                                 onRename = { newName ->
-                                    row.name?.let { viewModel.onEvent(TagsEvent.RenameFolder(it, newName)) }
+                                    row.name?.let {
+                                        viewModel.onEvent(TagsEvent.RenameFolder(it, newName))
+                                        com.onlyflows.data.preferences.TagFolderStore.rename(context, it, newName)
+                                    }
                                 },
                             )
-                        }
+                        } }
+                        is EmptyFolderHint -> item(key = tagsRowKey(row)) { ReorderableItem(reorderState, key = tagsRowKey(row)) { _ ->
+                            Text(
+                                "Empty — drag a tag here, or pick this folder when editing a tag",
+                                style    = MaterialTheme.typography.bodySmall,
+                                color    = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 37.dp, end = 16.dp, top = 6.dp, bottom = 12.dp),
+                            )
+                        } }
                         is Tag -> item(key = tagsRowKey(row)) {
                             ReorderableItem(reorderState, key = tagsRowKey(row)) { isDragging ->
                                 Surface(
@@ -249,7 +288,34 @@ fun TagsScreen(
         }
     }
 
-    val existingFolders = remember(state.tags) { state.tags.folderNames() }
+    val existingFolders = remember(usedFolders, emptyFolders) { (usedFolders + emptyFolders).distinct().sortedBy { it.lowercase() } }
+
+    if (showNewFolder) {
+        var name by remember { mutableStateOf("") }
+        val submit = {
+            val n = name.trim()
+            // Same name as an existing folder (any case): nothing new to make
+            if (n.isNotEmpty() && existingFolders.none { it.equals(n, ignoreCase = true) }) {
+                com.onlyflows.data.preferences.TagFolderStore.add(context, n)
+            }
+            showNewFolder = false
+        }
+        AlertDialog(
+            onDismissRequest = { showNewFolder = false },
+            title = { Text("New folder") },
+            text  = {
+                OutlinedTextField(
+                    value = name, onValueChange = { name = it },
+                    label = { Text("Folder name") }, singleLine = true,
+                    keyboardOptions = com.onlyflows.ui.components.DoneKeyboard,
+                    keyboardActions = com.onlyflows.ui.components.doneActions { submit() },
+                    modifier = Modifier.fillMaxWidth().focusRequester(com.onlyflows.ui.components.rememberAutoFocus()),
+                )
+            },
+            confirmButton = { TextButton(onClick = { submit() }, enabled = name.isNotBlank()) { Text("Create") } },
+            dismissButton = { TextButton(onClick = { showNewFolder = false }) { Text("Cancel") } },
+        )
+    }
 
     pendingDeleteTag?.let { tag ->
         val used = state.usageCounts[tag.id] ?: 0
@@ -318,9 +384,13 @@ fun TagsScreen(
 /** Marks a folder header inside the flat drag list. */
 private data class FolderRowKey(val name: String?)
 
+/** The "this folder is empty" line under a folder that has no tag yet (a drop target). */
+private data class EmptyFolderHint(val name: String)
+
 private fun tagsRowKey(row: Any): String = when (row) {
     is FolderRowKey -> "tag_folder_" + (row.name ?: "~none")
     is Tag          -> "tag_row_" + row.id
+    is EmptyFolderHint -> "tag_hint_" + row.name
     else            -> error("unreachable")
 }
 
@@ -442,7 +512,7 @@ private fun TagRow(
 }
 
 @Composable
-private fun TagEditDialog(
+internal fun TagEditDialog(
     title: String,
     initialName: String,
     initialColor: String,

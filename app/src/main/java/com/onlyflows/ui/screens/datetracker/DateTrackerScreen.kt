@@ -387,8 +387,11 @@ private fun AddDateTrackerSheet(
 ) {
     var showDatePicker by remember { mutableStateOf(false) }
     // Text field: jj/mm/aaaa
+    // TextFieldValue, not String: after the slashes are inserted the cursor must move to the end,
+    // otherwise the next digit lands before them ("25/12/2602")
     var dateText by remember(state.draftDate) {
-        mutableStateOf(state.draftDate?.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) ?: "")
+        val t = state.draftDate?.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) ?: ""
+        mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(t, androidx.compose.ui.text.TextRange(t.length)))
     }
     var dateError by remember { mutableStateOf(false) }
     fun commitDateText(raw: String) {
@@ -479,11 +482,12 @@ private fun AddDateTrackerSheet(
                 value         = dateText,
                 onValueChange = { v ->
                     // Digits only; the slashes are put in for you (the number pad has none)
-                    val digits = v.filter { it.isDigit() }.take(8)
-                    dateText = buildString {
+                    val digits = v.text.filter { it.isDigit() }.take(8)
+                    val formatted = buildString {
                         digits.forEachIndexed { i, c -> if (i == 2 || i == 4) append('/'); append(c) }
                     }
-                    if (digits.length == 8) commitDateText(dateText) else dateError = false
+                    dateText = androidx.compose.ui.text.input.TextFieldValue(formatted, androidx.compose.ui.text.TextRange(formatted.length))
+                    if (digits.length == 8) commitDateText(formatted) else dateError = false
                 },
                 label         = { Text("Date (dd/mm/yyyy)") },
                 placeholder   = { Text("17/05/1999") },

@@ -134,6 +134,8 @@ fun AdaptiveAppLayout(
                         onProjectClick = { navigateToProject(it) },
                         modifier       = Modifier.weight(0.62f),
                     )
+                    // Registered after the screens' own handlers, so Back closes the pane first
+                    androidx.activity.compose.BackHandler { detailPane = DetailPane.None }
                 }
             }
         } else {

@@ -243,7 +243,9 @@ private fun CompletionBarChart(
     val counts   = fullRange.map { date -> dataMap[date] ?: 0 }
     val maxCount = counts.maxOrNull()?.takeIf { it > 0 } ?: 1
 
-    Canvas(modifier = modifier) {
+    val trackColor = MaterialTheme.colorScheme.outlineVariant
+    Column(modifier) {
+    Canvas(modifier = Modifier.fillMaxWidth().weight(1f)) {
         val barCount   = counts.size
         val totalWidth = size.width
         val totalHeight = size.height
@@ -254,6 +256,9 @@ private fun CompletionBarChart(
             val barHeight = (count.toFloat() / maxCount) * totalHeight
             val x = index * (barWidth + barSpacing)
             val y = totalHeight - barHeight
+            // Faint baseline so empty days still read as days
+            val track = 3.dp.toPx()
+            drawRect(trackColor, Offset(x, totalHeight - track), Size(barWidth, track))
             if (barHeight > 0f) {
                 drawRect(
                     color   = barColor,
@@ -262,5 +267,11 @@ private fun CompletionBarChart(
                 )
             }
         }
+    }
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        val label = DateTimeFormatter.ofPattern("d MMM")
+        Text(today.minusDays((periodDays - 1).toLong()).format(label), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Today", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
     }
 }

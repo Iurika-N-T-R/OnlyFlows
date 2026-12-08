@@ -5,6 +5,27 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/).
 
 ---
 
+## [0.88.1] — 2026-12-08 · Tags, tablette et corrections
+
+### Ajouté
+
+- **Modifier un tag depuis une tâche.** Dans le sélecteur de tags d'une tâche, un crayon à côté de chaque tag permet de changer son nom, sa couleur et son dossier, sans passer par Settings → Tags.
+- **Dossiers de tags vides.** Bouton « New folder » dans Tags : le dossier existe avant d'y glisser un tag. Il est gardé sur l'appareil ; il est synchronisé dès qu'il contient un tag.
+
+### Corrigé
+
+- **Tablette** : Retour ferme d'abord la tâche ouverte dans le panneau de droite au lieu de proposer de quitter l'app.
+- **Clavier physique** : Ctrl+A, Ctrl+F… dans un champ texte font de nouveau « tout sélectionner », « rechercher »… au lieu d'ouvrir un autre écran.
+- **Notes d'une tâche** : les listes (`- `, `1. `, `- [ ] `) se poursuivent aussi dans le champ Notes de la fiche, pas seulement dans l'éditeur de note.
+- **Synchro LAN** : la recherche d'appareils ferme ses connexions (elles s'accumulaient).
+- **Comptes à rebours** : le curseur ne saute plus pendant la saisie de la date.
+- **Objectifs** : les entrées ne sont plus barrées.
+- **Statistics** : les jours sans tâche terminée sont visibles et l'axe est daté.
+- **Palettes** : les 9 couleurs tiennent toujours sur une ligne.
+- « URL RSS » devient « RSS URL ».
+
+---
+
 ## [0.88.0] — 2026-12-08 · Presse-papiers intelligent, navigation et sécurité des données
 
 ### Ajouté

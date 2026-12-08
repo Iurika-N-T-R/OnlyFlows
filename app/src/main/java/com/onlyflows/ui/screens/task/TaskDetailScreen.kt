@@ -375,12 +375,14 @@ fun TaskDetailScreen(
                     // ── Group 1 · Core Details (What & Why) — Notes, Goal, Tags, Attachments ──
                     item(key = "core_details_card") {
                         SectionCard {
-                            var noteText by remember(task.id) { mutableStateOf(task.note) }
+                            var noteFv by remember(task.id) { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(task.note)) }
+                            val noteText = noteFv.text
                             BasicTextField(
-                                value = noteText,
+                                value = noteFv,
                                 onValueChange = {
-                                    noteText = it
-                                    viewModel.onEvent(TaskDetailEvent.UpdateNote(it))
+                                    val changed = it.text != noteFv.text
+                                    noteFv = com.onlyflows.ui.overlays.continueList(noteFv, it)
+                                    if (changed) viewModel.onEvent(TaskDetailEvent.UpdateNote(noteFv.text))
                                 },
                                 textStyle = MaterialTheme.typography.bodyMedium.copy(
                                     color      = MaterialTheme.colorScheme.onSurfaceVariant,

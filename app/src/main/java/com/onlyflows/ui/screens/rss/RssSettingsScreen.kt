@@ -283,7 +283,7 @@ private fun AddFeedSheet(
             OutlinedTextField(
                 value = url,
                 onValueChange = { url = it },
-                label = { Text("URL RSS") },
+                label = { Text("RSS URL") },
                 placeholder = { Text("https://example.com/feed.xml") },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
@@ -385,7 +385,7 @@ private fun EditFeedSheet(
             OutlinedTextField(
                 value = url,
                 onValueChange = { url = it },
-                label = { Text("URL RSS") },
+                label = { Text("RSS URL") },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),

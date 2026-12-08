@@ -63,7 +63,9 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
-        if (event.action == android.view.KeyEvent.ACTION_DOWN &&
+        // A focused text field owns Ctrl+A/F/… (select all, find); app shortcuts only fire outside one
+        val typing = getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.isAcceptingText == true
+        if (event.action == android.view.KeyEvent.ACTION_DOWN && !typing &&
             keyShortcutHandler?.invoke(event) == true
         ) return true
         return super.dispatchKeyEvent(event)

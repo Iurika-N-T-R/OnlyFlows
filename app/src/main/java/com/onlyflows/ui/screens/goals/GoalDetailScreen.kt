@@ -497,7 +497,6 @@ private fun GoalLogItem(log: GoalLog, onToggleStar: () -> Unit) {
             Text(
                 log.label,
                 style = MaterialTheme.typography.bodyMedium,
-                textDecoration = TextDecoration.LineThrough,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

@@ -14,14 +14,15 @@ class LanSyncClient {
         runCatching {
             val conn = URL("http://$ip:$port/info").openConnection() as HttpURLConnection
             conn.connectTimeout = connectTimeoutMs; conn.readTimeout = 3000
-            if (conn.responseCode == 200) JSONObject(conn.inputStream.bufferedReader().readText()) else null
+            conn.closing { if (it.responseCode == 200) JSONObject(it.inputStream.bufferedReader().use { r -> r.readText() }) else null }
         }.getOrNull()
     }
 
     suspend fun postPair(ip: String, port: Int, body: JSONObject): JSONObject? = withContext(Dispatchers.IO) {
         runCatching {
-            val conn = open("http://$ip:$port/pair", body.toString().toByteArray(), 5000)
-            if (conn.responseCode == 200) JSONObject(conn.inputStream.bufferedReader().readText()) else null
+            open("http://$ip:$port/pair", body.toString().toByteArray(), 5000).closing {
+                if (it.responseCode == 200) JSONObject(it.inputStream.bufferedReader().use { r -> r.readText() }) else null
+            }
         }.getOrNull()
     }
 
@@ -42,11 +43,16 @@ class LanSyncClient {
         withContext(Dispatchers.IO) {
             runCatching {
                 val body = LanCrypto.seal(peer.secret, JSONObject().put("p", op).put("d", data ?: JSONObject.NULL).toString().toByteArray())
-                val conn = open("http://${peer.lastKnownIp}:${peer.port}/sync", body, readTimeoutMs, myId)
-                if (conn.responseCode != 200) return@runCatching null
-                LanCrypto.open(peer.secret, conn.inputStream.use { it.readBytes() })
+                open("http://${peer.lastKnownIp}:${peer.port}/sync", body, readTimeoutMs, myId).closing { conn ->
+                    if (conn.responseCode != 200) null
+                    else LanCrypto.open(peer.secret, conn.inputStream.use { it.readBytes() })
+                }
             }.getOrNull()
         }
+
+    // Every request releases its socket, answered or not: discovery probes often
+    private inline fun <T> HttpURLConnection.closing(block: (HttpURLConnection) -> T): T =
+        try { block(this) } finally { disconnect() }
 
     private fun open(url: String, body: ByteArray, readTimeoutMs: Int, deviceId: String? = null): HttpURLConnection {
         val conn = URL(url).openConnection() as HttpURLConnection
