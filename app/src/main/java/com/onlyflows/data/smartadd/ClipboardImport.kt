@@ -47,18 +47,40 @@ object ClipboardImport {
         val prefs = context.getSharedPreferences("clipboard_import", Context.MODE_PRIVATE)
         // Same clip as last look: don't read it again.
         if (desc.timestamp != 0L && desc.timestamp == prefs.getLong("seen_stamp", 0L)) return null
-        prefs.edit().putLong("seen_stamp", desc.timestamp).apply()
 
-        val raw = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString() ?: return null
+        // Android 10/11 can still refuse the read (null) just after focus gain: only mark the clip
+        // seen once it was actually read, so the caller's retry gets it.
+        val raw = read(cm) ?: return null
         if (raw.length > MAX_CHARS) return null
         val text = unfence(raw).trim()
-        if (!text.startsWith("{") && !text.startsWith("[")) return null
+        if (!text.startsWith("{") && !text.startsWith("[")) { prefs.edit().putLong("seen_stamp", desc.timestamp).apply(); return null }
         // ponytail: String.hashCode as the "already offered" key; a collision only hides one offer
         val hash = text.hashCode().toString()
         val offered = prefs.getString("offered", "").orEmpty().split(',').filter { it.isNotEmpty() }
         if (hash in offered) return null
-        val batch = FileImporter.importJson(text) ?: return null
-        prefs.edit().putString("offered", (offered + hash).takeLast(50).joinToString(",")).apply()
+        val batch = FileImporter.importJson(text)
+        // Not an import: never read this clip again. An import stays readable until answered.
+        if (batch == null) { prefs.edit().putLong("seen_stamp", desc.timestamp).apply(); return null }
         return Offer(text, batch)
     }
+
+    /** Called once the user answered the offer (import or cancel): it won't be offered again. Not on
+     *  detection, so a prompt lost before being seen (activity recreated, focus bounce) comes back. */
+    fun markOffered(context: Context, text: String) {
+        val prefs = context.getSharedPreferences("clipboard_import", Context.MODE_PRIVATE)
+        val offered = prefs.getString("offered", "").orEmpty().split(',').filter { it.isNotEmpty() }
+        prefs.edit().putString("offered", (offered + text.hashCode().toString()).takeLast(50).joinToString(","))
+            .putLong("seen_stamp", 0L).apply()
+    }
+
+    /** The clipboard's text, unfenced, read on a user's tap (paste button): no seen / offered checks. */
+    fun readText(context: Context): String? =
+        context.getSystemService(ClipboardManager::class.java)?.let(::read)?.let { unfence(it).trim() }
+
+    /** The current clip's timestamp (free to read, no "pasted" notice), 0 when unknown. */
+    fun stamp(context: Context): Long =
+        context.getSystemService(ClipboardManager::class.java)?.primaryClipDescription?.timestamp ?: 0L
+
+    private fun read(cm: ClipboardManager): String? =
+        cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
 }

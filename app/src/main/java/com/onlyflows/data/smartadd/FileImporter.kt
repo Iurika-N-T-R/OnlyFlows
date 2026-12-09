@@ -42,7 +42,9 @@ object FileImporter {
         val body = text.removePrefix("﻿").trim()
         val root = runCatching { JSONTokener(body).let { t -> t.nextValue().takeIf { !t.more() } } }.getOrNull()
         val shaped = when (root) {
-            is JSONObject -> listOf("projects", "lists", "checklists", "notebooks", "noteLists", "tasks", "todos", "notes").any { root.arr(it) != null }
+            // A wrapper (projects / tasks…) or a single task / project object with a title.
+            is JSONObject -> listOf("projects", "lists", "checklists", "notebooks", "noteLists", "tasks", "todos", "notes").any { root.arr(it) != null } ||
+                root.str("title", "task") != null   // not "name": package.json &co would match
             is JSONArray -> root.length() > 0 && root.items().all { it is JSONObject }
             else -> false
         }

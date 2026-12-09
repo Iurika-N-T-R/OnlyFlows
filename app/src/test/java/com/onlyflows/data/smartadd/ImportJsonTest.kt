@@ -15,6 +15,10 @@ class ImportJsonTest {
         assertNotNull(FileImporter.importJson(unfence("```json\n{\"taches\":[{\"titre\":\"Appeler\"}]}\n```")))
     }
 
+    @Test fun acceptsSingleTaskObject() {
+        assertEquals(1, FileImporter.importJson("""{"title":"Tester","priority":"high"}""")?.tasks?.size)
+    }
+
     @Test fun rejectsEverythingElse() {
         assertNull(FileImporter.importJson("Buy milk"))                               // not JSON
         assertNull(FileImporter.importJson("""{"tasks":[{"title":"x"}]"""))           // broken

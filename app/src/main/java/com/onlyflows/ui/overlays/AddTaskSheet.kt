@@ -116,6 +116,7 @@ fun AddTaskSheet(
     val focusRequester = remember { FocusRequester() }
 
     val context      = LocalContext.current
+    var pasteText    by remember { mutableStateOf<String?>(null) }
     val notifPrefs   = remember { NotificationPreferences(context.applicationContext) }
     val scope        = rememberCoroutineScope()
     val eveningTime  by notifPrefs.thisEveningTime.collectAsState(initial = "18:00")
@@ -693,6 +694,13 @@ fun AddTaskSheet(
                         }
                     }
                 }
+                // Paste: import what's in the clipboard (JSON, CSV, lines) after a preview
+                IconButton(onClick = {
+                    pasteText = com.onlyflows.data.smartadd.ClipboardImport.readText(context)
+                    if (pasteText.isNullOrBlank()) { pasteText = null; Toast.makeText(context, "Clipboard is empty", Toast.LENGTH_SHORT).show() }
+                }) {
+                    Icon(Icons.Outlined.ContentPaste, "Paste import", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 // Open in full view button
                 if (onTaskCreated != null) {
                     IconButton(
@@ -720,6 +728,8 @@ fun AddTaskSheet(
             }
         }
     }
+
+    pasteText?.let { ImportPreviewDialog(it, onDismiss = { pasteText = null }) }
 
     if (showDatePicker) {
         DatePickerModal(

@@ -5,6 +5,21 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/).
 
 ---
 
+## [0.88.2] — 2026-12-09 · Presse-papiers intelligent fiable
+
+### Ajouté
+
+- **Bouton Coller dans l'ajout rapide.** À côté du bouton d'agrandissement : lit le presse-papiers à la demande (JSON, CSV ou lignes), même si « Smart clipboard » est désactivé.
+- **Aperçu avant import.** Fenêtre avec projets, listes et tâches (priorité, échéance, tags, sous-tâches), bouton « Edit » pour corriger le texte avant d'importer.
+- **Bouton flottant d'import.** Quand un import est détecté, un bouton presse-papiers reste au-dessus du « + » jusqu'à l'import ou jusqu'à la copie d'autre chose.
+
+### Corrigé
+
+- **Détection automatique** (Android 10/11) : nouvelle tentative juste après le retour dans l'app, vérification pendant que l'app reste ouverte, et un import n'est plus marqué « déjà proposé » avant d'avoir été vu.
+- **Tâche JSON seule** (`{"title": …}` sans liste `tasks`) : désormais détectée.
+
+---
+
 ## [0.88.1] — 2026-12-08 · Tags, tablette et corrections
 
 ### Ajouté
