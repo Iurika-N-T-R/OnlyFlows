@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='utf-8'?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:id="@+id/ofw_root" android:padding="12dp" android:background="@drawable/ofw_surface_auto">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginBottom="6dp">
+        <ImageView android:id="@+id/ofw_icon" android:layout_width="18dp" android:layout_height="18dp" android:src="@drawable/ofw_inbox" android:scaleType="centerInside" android:layout_marginEnd="5dp" android:contentDescription="@null" />
+        <TextView android:id="@+id/ofw_title" android:layout_width="0dp" android:layout_height="wrap_content" android:textSize="14sp" android:textColor="@color/ofw_ink" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:layout_weight="1" android:maxLines="1" android:ellipsize="end" tools:text="Inbox" />
+        <ImageView android:id="@+id/ofw_add" android:layout_width="32dp" android:layout_height="32dp" android:src="@drawable/ofw_plus" android:scaleType="centerInside" android:layout_marginStart="3dp" android:background="@drawable/ofw_tint_light" android:padding="6dp" android:contentDescription="@string/ofw_add" />
+    <ImageView android:id="@+id/ofw_settings" android:layout_width="28dp" android:layout_height="28dp" android:src="@drawable/ic_widget_settings" android:scaleType="centerInside" android:padding="6dp" android:layout_marginStart="2dp" android:contentDescription="@string/ofw_settings" />
+    </LinearLayout>
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <ListView android:id="@+id/ofw_list" android:layout_width="match_parent" android:layout_height="match_parent" android:divider="@null" android:dividerHeight="0dp" android:scrollbars="vertical" android:fadeScrollbars="true" android:overScrollMode="ifContentScrolls" android:cacheColorHint="@android:color/transparent" tools:listitem="@layout/ofw_row_task" />
+        <TextView android:id="@+id/ofw_empty" android:layout_width="match_parent" android:layout_height="match_parent" android:textSize="12sp" android:textColor="@color/ofw_sub" android:fontFamily="sans-serif" android:includeFontPadding="false" android:gravity="center" android:text="@string/ofw_empty" android:visibility="gone" />
+    </FrameLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="5dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="1dp" android:orientation="vertical" android:background="@color/ofw_line" />
+        <LinearLayout android:layout_width="1dp" android:layout_height="5dp" android:orientation="vertical" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+            <TextView android:id="@+id/ofw_footer" android:layout_width="0dp" android:layout_height="wrap_content" android:textSize="10sp" android:textColor="@color/ofw_sub" android:fontFamily="sans-serif" android:includeFontPadding="false" android:layout_weight="1" android:maxLines="1" android:ellipsize="end" tools:text="6 remaining" />
+            <TextView android:id="@+id/ofw_footer_end" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="10sp" android:textColor="@color/ofw_sub" android:fontFamily="sans-serif" android:includeFontPadding="false" android:maxLines="1" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

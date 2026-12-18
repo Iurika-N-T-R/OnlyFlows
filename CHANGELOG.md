@@ -5,6 +5,22 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/).
 
 ---
 
+## [0.89.0] — 2026-12-18 · 16 nouveaux widgets
+
+### Ajouté
+
+- **16 widgets de style iOS**, chacun dans le sélecteur avec son aperçu : Today (simple, détails, agenda), listes (compacte, détails, aperçu des listes), Inbox, Upcoming, Semaine, Priorités, Prochaine tâche, Projet, Objectifs, Minuteur, Compte à rebours, Ajout rapide.
+- **Réglages dans chaque widget (⚙)** : période (cette semaine, 7 jours, mois, 3 mois, tout ; Today ou Today & Tomorrow), source (toutes les tâches ou un projet), priorités, détails des tâches, événements du calendrier, thème, et **taille du texte** (Normal à Énorme).
+- **Dates en compte à rebours** : afficher « dans 3j » / « 2j de retard » au lieu de « 19 Dec ».
+- **Widgets interactifs** : cocher une tâche, choisir un jour de la semaine, lancer/arrêter le minuteur, ajout rapide dans une liste, ouvrir une tâche, un événement ou un projet.
+- **Événements du calendrier** dans Today, les listes, Upcoming et Semaine.
+
+### Modifié
+
+- Les anciens widgets s'appellent « Classic list » et « Classic countdown » et ont maintenant un aperçu.
+
+---
+
 ## [0.88.2] — 2026-12-09 · Presse-papiers intelligent fiable
 
 ### Ajouté

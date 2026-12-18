@@ -46,10 +46,13 @@ class MainActivity : ComponentActivity() {
         const val DESTINATION_TODAY   = "TODAY"
         const val DESTINATION_INBOX   = "INBOX"
         const val EXTRA_TASK_ID       = "extra_task_id"
+        /** Any NavHost route (e.g. Screen.ProjectDetail.createRoute(id)); used by the widgets. */
+        const val EXTRA_ROUTE         = "extra_route"
     }
 
     var keyShortcutHandler: ((android.view.KeyEvent) -> Boolean)? = null
     var navigateToTask: ((String) -> Unit)? = null
+    private var navigateToRoute: ((String) -> Unit)? = null
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -60,6 +63,7 @@ class MainActivity : ComponentActivity() {
         intent.getStringExtra(EXTRA_TASK_ID)?.let { taskId ->
             navigateToTask?.invoke(taskId)
         }
+        intent.getStringExtra(EXTRA_ROUTE)?.let { navigateToRoute?.invoke(it) }
     }
 
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
@@ -120,9 +124,11 @@ class MainActivity : ComponentActivity() {
                         navigateToTask = { taskId ->
                             navController.navigate(Screen.TaskDetail.createRoute(taskId))
                         }
+                        navigateToRoute = { route -> navController.navigate(route) }
                         intent.getStringExtra(EXTRA_TASK_ID)?.let { taskId ->
                             navController.navigate(Screen.TaskDetail.createRoute(taskId))
                         }
+                        intent.getStringExtra(EXTRA_ROUTE)?.let { navController.navigate(it) }
                     }
 
                     val windowInfo = currentWindowAdaptiveInfo()

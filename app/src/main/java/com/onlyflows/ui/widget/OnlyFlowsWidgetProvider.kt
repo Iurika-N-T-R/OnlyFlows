@@ -145,7 +145,7 @@ private fun taskSortKey(t: TaskEntity): LocalDateTime? =
     t.dueDate?.atTime(t.dueTime ?: java.time.LocalTime.MIDNIGHT)
 
 /** All-day events store BEGIN as UTC midnight, so their date must be read in UTC (see CalendarRepository). */
-private fun eventSortKey(e: AgendaEvent): LocalDateTime =
+internal fun eventSortKey(e: AgendaEvent): LocalDateTime =
     if (e.isAllDay) Instant.ofEpochMilli(e.startMillis).atZone(ZoneOffset.UTC).toLocalDate().atStartOfDay()
     else Instant.ofEpochMilli(e.startMillis).atZone(ZoneId.systemDefault()).toLocalDateTime()
 

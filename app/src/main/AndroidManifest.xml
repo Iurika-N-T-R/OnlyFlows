@@ -83,6 +83,7 @@
         <!-- ── Home-screen widget (classic RemoteViews collection) ── -->
         <receiver
             android:name=".ui.widget.OnlyFlowsWidgetProvider"
+            android:label="@string/ofw_label_classic_list"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -132,6 +133,7 @@
         <!-- ── Countdown widget (DateTracker card) ── -->
         <receiver
             android:name=".ui.widget.CountdownWidgetProvider"
+            android:label="@string/ofw_label_classic_countdown"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -150,6 +152,74 @@
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>
         </activity>
+
+        <!-- ── iOS-style widgets (OfwWidgets.kt): one picker entry per variant ── -->
+        <receiver android:name=".ui.widget.OfwTodaySimpleWidget" android:label="@string/ofw_label_today_simple" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ofw_info_today_simple" />
+        </receiver>
+        <receiver android:name=".ui.widget.OfwTodayDetailsWidget" android:label="@string/ofw_label_today_details" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ofw_info_today_details" />
+        </receiver>
+        <receiver android:name=".ui.widget.OfwTodayAgendaWidget" android:label="@string/ofw_label_today_agenda" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ofw_info_today_agenda" />
+        </receiver>
+        <receiver android:name=".ui.widget.OfwListCompactWidget" android:label="@string/ofw_label_list_compact" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ofw_info_list_compact" />
+        </receiver>
+        <receiver android:name=".ui.widget.OfwListDetailsWidget" android:label="@string/ofw_label_list_details" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ofw_info_list_details" />
+        </receiver>
+        <receiver android:name=".ui.widget.OfwListOverviewWidget" android:label="@string/ofw_label_list_overview" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ofw_info_list_overview" />
+        </receiver>
+        <receiver android:name=".ui.widget.OfwInboxWidget" android:label="@string/ofw_label_inbox" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ofw_info_inbox" />
+        </receiver>
+        <receiver android:name=".ui.widget.OfwUpcomingWidget" android:label="@string/ofw_label_upcoming" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ofw_info_upcoming" />
+        </receiver>
+        <receiver android:name=".ui.widget.OfwWeekWidget" android:label="@string/ofw_label_week" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ofw_info_week" />
+        </receiver>
+        <receiver android:name=".ui.widget.OfwPriorityWidget" android:label="@string/ofw_label_priority" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ofw_info_priority" />
+        </receiver>
+        <receiver android:name=".ui.widget.OfwNextTaskWidget" android:label="@string/ofw_label_next_task" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ofw_info_next_task" />
+        </receiver>
+        <receiver android:name=".ui.widget.OfwProjectWidget" android:label="@string/ofw_label_project" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ofw_info_project" />
+        </receiver>
+        <receiver android:name=".ui.widget.OfwGoalsWidget" android:label="@string/ofw_label_goals" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ofw_info_goals" />
+        </receiver>
+        <receiver android:name=".ui.widget.OfwTimerWidget" android:label="@string/ofw_label_timer" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ofw_info_timer" />
+        </receiver>
+        <receiver android:name=".ui.widget.OfwCountdownWidget" android:label="@string/ofw_label_countdown" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ofw_info_countdown" />
+        </receiver>
+        <receiver android:name=".ui.widget.OfwQuickCaptureWidget" android:label="@string/ofw_label_quick_capture" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ofw_info_quick_capture" />
+        </receiver>
+
+        <receiver android:name=".ui.widget.OfwActionReceiver" android:exported="false" />
 
         <!-- Serves task attachments copied into filesDir/attachments to viewer apps. -->
         <provider

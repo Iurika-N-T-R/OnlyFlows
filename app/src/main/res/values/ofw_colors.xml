@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <color name="ofw_surface">#FFFFFF</color>
+    <color name="ofw_ink">#1C1C1E</color>
+    <color name="ofw_sub">#68686F</color>
+    <color name="ofw_line">#E8E8ED</color>
+    <color name="ofw_blue">#007AFF</color>
+    <color name="ofw_red">#D92D26</color>
+    <color name="ofw_orange">#B86B00</color>
+    <color name="ofw_green">#248A3D</color>
+    <color name="ofw_purple">#8E58D8</color>
+    <color name="ofw_tint">#F1F2F6</color>
+    <color name="ofw_faint">#AAAAB1</color>
+    <color name="ofw_white">#FFFFFF</color>
+</resources>

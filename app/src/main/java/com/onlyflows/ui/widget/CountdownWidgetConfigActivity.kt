@@ -54,13 +54,8 @@ class CountdownWidgetConfigActivity : ComponentActivity() {
                 fun done() {
                     prefs.trackerId = trackerId
                     prefs.theme     = theme
-                    val mgr = AppWidgetManager.getInstance(this)
-                    sendBroadcast(
-                        Intent(this, CountdownWidgetProvider::class.java)
-                            .setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
-                            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS,
-                                mgr.getAppWidgetIds(android.content.ComponentName(this, CountdownWidgetProvider::class.java)))
-                    )
+                    // Also serves the new-style countdown widget, so refresh every provider.
+                    WidgetUpdater.updateAll(this@CountdownWidgetConfigActivity)
                     setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
                     finish()
                 }

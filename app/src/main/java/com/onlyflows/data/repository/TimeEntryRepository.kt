@@ -19,6 +19,7 @@ class TimeEntryRepository(
     private val actionLog: ActionLogRepository,
     private val syncDao: SyncDao,
     private val lanSyncWriter: LanSyncWriter,
+    private val onChanged: () -> Unit = {},
 ) {
 
     private suspend fun log(type: ActionType, entryId: String, taskId: String, extra: String? = null) {
@@ -48,7 +49,16 @@ class TimeEntryRepository(
         dao.insert(entry.toEntity())
         lanSyncWriter.writeTimeEntry(entry.toEntity())
         log(ActionType.TIMER_STARTED, entry.id, entry.taskId)
+        onChanged()
     }
+
+    suspend fun getAnyActive(): TimeEntry? = dao.getAnyActive()?.toDomain()
+
+    /** Entries that overlap today: started today, or still running. */
+    suspend fun getSince(since: LocalDateTime): List<TimeEntry> =
+        dao.getSince(since.toString()).map { it.toDomain() }
+
+    suspend fun getLatest(): TimeEntry? = dao.getLatest()?.toDomain()
 
     suspend fun stopEntry(id: String) {
         val entity = dao.getById(id) ?: return
@@ -58,6 +68,7 @@ class TimeEntryRepository(
         lanSyncWriter.writeTimeEntry(updated)
         val duration = ChronoUnit.SECONDS.between(entity.startedAt, endedAt)
         log(ActionType.TIMER_STOPPED, id, entity.taskId, extra = "${duration}s")
+        onChanged()
     }
 
     suspend fun getTotalCompletedSeconds(taskId: String): Long =

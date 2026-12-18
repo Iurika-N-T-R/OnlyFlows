@@ -31,6 +31,15 @@ interface TimeEntryDao {
     @Query("SELECT * FROM time_entries WHERE taskId IN (SELECT id FROM tasks WHERE projectId = :projectId) ORDER BY startedAt ASC")
     fun observeByProject(projectId: String): Flow<List<TimeEntryEntity>>
 
+    @Query("SELECT * FROM time_entries WHERE endedAt IS NULL ORDER BY startedAt DESC LIMIT 1")
+    suspend fun getAnyActive(): TimeEntryEntity?
+
+    @Query("SELECT * FROM time_entries ORDER BY startedAt DESC LIMIT 1")
+    suspend fun getLatest(): TimeEntryEntity?
+
+    @Query("SELECT * FROM time_entries WHERE startedAt >= :since OR endedAt IS NULL")
+    suspend fun getSince(since: String): List<TimeEntryEntity>
+
     @Query("DELETE FROM time_entries WHERE taskId = :taskId")
     suspend fun deleteByTask(taskId: String)
 }

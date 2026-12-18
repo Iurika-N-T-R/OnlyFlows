@@ -12,4 +12,5 @@
     android:initialLayout="@layout/widget_countdown"
     android:configure="com.onlyflows.ui.widget.CountdownWidgetConfigActivity"
     android:widgetFeatures="reconfigurable"
+    android:previewImage="@drawable/ofw_preview_classic_countdown"
     android:description="@string/app_name" />

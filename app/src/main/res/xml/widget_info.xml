@@ -12,4 +12,5 @@
     android:initialLayout="@layout/widget_scrollable"
     android:configure="com.onlyflows.ui.widget.WidgetConfigActivity"
     android:widgetFeatures="reconfigurable|configuration_optional"
+    android:previewImage="@drawable/ofw_preview_classic_list"
     android:description="@string/app_name" />

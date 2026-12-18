@@ -1,0 +1,44 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="ofw_add">Add task</string>
+    <string name="ofw_complete">Toggle task completion</string>
+    <string name="ofw_empty">All clear</string>
+    <string name="ofw_done">Mark done</string>
+    <string name="ofw_pause">Pause or resume timer</string>
+    <string name="ofw_stop">Stop timer</string>
+    <string name="ofw_label_today_simple">Today</string>
+    <string name="ofw_desc_today_simple">Today, compact list with progress</string>
+    <string name="ofw_label_today_details">Today · Details</string>
+    <string name="ofw_desc_today_details">Today with project and priority per task</string>
+    <string name="ofw_label_today_agenda">Today · Agenda</string>
+    <string name="ofw_desc_today_agenda">Today with progress ring and overdue count</string>
+    <string name="ofw_label_list_compact">List</string>
+    <string name="ofw_desc_list_compact">Any list, project or view, compact</string>
+    <string name="ofw_label_list_details">List · Details</string>
+    <string name="ofw_desc_list_details">Any list, project or view, with details</string>
+    <string name="ofw_label_list_overview">My lists</string>
+    <string name="ofw_desc_list_overview">All projects and lists with remaining counts</string>
+    <string name="ofw_label_inbox">Inbox</string>
+    <string name="ofw_desc_inbox">Inbox tasks to organize</string>
+    <string name="ofw_label_upcoming">Upcoming</string>
+    <string name="ofw_desc_upcoming">Tasks of the next 7 days by date</string>
+    <string name="ofw_label_week">Week planner</string>
+    <string name="ofw_desc_week">This week, tap a day to see its tasks</string>
+    <string name="ofw_label_priority">Priority</string>
+    <string name="ofw_desc_priority">High and medium priority tasks</string>
+    <string name="ofw_label_next_task">Up next</string>
+    <string name="ofw_desc_next_task">The next task, with a Mark done button</string>
+    <string name="ofw_label_project">Project progress</string>
+    <string name="ofw_desc_project">One project: progress and remaining tasks</string>
+    <string name="ofw_label_goals">Goals</string>
+    <string name="ofw_desc_goals">Goals with their current-period progress</string>
+    <string name="ofw_label_timer">Time tracker</string>
+    <string name="ofw_desc_timer">Running task timer with pause and stop</string>
+    <string name="ofw_label_countdown">Countdown</string>
+    <string name="ofw_desc_countdown">Days until a tracked date</string>
+    <string name="ofw_label_quick_capture">Quick add</string>
+    <string name="ofw_desc_quick_capture">Add a task to Today, Inbox or any list</string>
+    <string name="ofw_label_classic_list">Classic list</string>
+    <string name="ofw_label_classic_countdown">Classic countdown</string>
+    <string name="ofw_settings">Widget settings</string>
+</resources>

@@ -42,7 +42,7 @@ class CountdownWidgetProvider : AppWidgetProvider() {
 
 // ── Build ─────────────────────────────────────────────────────────────────────
 
-private data class Countdown(val days: Long, val unit: String, val title: String)
+internal data class Countdown(val days: Long, val unit: String, val title: String, val date: LocalDate? = null)
 
 private fun buildCountdownWidget(context: Context, id: Int): RemoteViews {
     val prefs = WidgetPrefs(context, id)
@@ -77,16 +77,16 @@ private fun buildCountdownWidget(context: Context, id: Int): RemoteViews {
     }
 }
 
-private fun computeCountdown(context: Context, trackerId: String): Countdown {
+internal fun computeCountdown(context: Context, trackerId: String): Countdown {
     val today = LocalDate.now()
     return when (trackerId) {
         TRACKER_END_OF_MONTH -> Countdown(
             ChronoUnit.DAYS.between(today, today.withDayOfMonth(today.lengthOfMonth())),
-            "days left", "📅 End of month",
+            "days left", "📅 End of month", today.withDayOfMonth(today.lengthOfMonth()),
         )
         TRACKER_END_OF_YEAR -> Countdown(
             ChronoUnit.DAYS.between(today, LocalDate.of(today.year, 12, 31)),
-            "days left", "🎆 End of year",
+            "days left", "🎆 End of year", LocalDate.of(today.year, 12, 31),
         )
         else -> {
             val t = runBlocking { AppDatabase.getInstance(context).dateTrackerDao().getById(trackerId) }
@@ -105,8 +105,8 @@ private fun trackerCountdown(t: DateTrackerEntity, today: LocalDate): Countdown 
     } else t.targetDate
     val days = ChronoUnit.DAYS.between(today, target)
     return when {
-        days > 0L  -> Countdown(days, "days left", title)
-        days == 0L -> Countdown(0, "today! 🎉", title)
-        else       -> Countdown(-days, "days ago", title)
+        days > 0L  -> Countdown(days, "days left", title, target)
+        days == 0L -> Countdown(0, "today! 🎉", title, target)
+        else       -> Countdown(-days, "days ago", title, target)
     }
 }

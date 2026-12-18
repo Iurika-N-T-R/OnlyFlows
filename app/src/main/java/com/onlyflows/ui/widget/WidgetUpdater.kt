@@ -21,6 +21,7 @@ object WidgetUpdater {
     fun updateAll(context: Context) {
         update(context, OnlyFlowsWidgetProvider::class.java)
         update(context, CountdownWidgetProvider::class.java)
+        OfwWidgets.providers.forEach { update(context, it) }
     }
 
     /** Re-arms the single shared refresh alarm, or cancels it when no widget is placed.
@@ -60,7 +61,7 @@ object WidgetUpdater {
 
     private fun widgetCount(context: Context): Int {
         val mgr = AppWidgetManager.getInstance(context) ?: return 0
-        return listOf(OnlyFlowsWidgetProvider::class.java, CountdownWidgetProvider::class.java)
+        return (listOf(OnlyFlowsWidgetProvider::class.java, CountdownWidgetProvider::class.java) + OfwWidgets.providers)
             .sumOf { mgr.getAppWidgetIds(ComponentName(context, it)).size }
     }
 

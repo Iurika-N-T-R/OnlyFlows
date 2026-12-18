@@ -141,6 +141,7 @@ class AppContainer(context: Context) {
         actionLog       = actionLogRepository,
         syncDao         = syncDao,
         lanSyncWriter = lanSyncWriter,
+        onChanged       = { com.onlyflows.ui.widget.WidgetUpdater.updateAll(context) },
     )
 
     val commentRepository: CommentRepository = CommentRepository(

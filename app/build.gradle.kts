@@ -14,8 +14,8 @@ android {
         applicationId = "com.onlyflows"
         minSdk = 26
         targetSdk = 35
-        versionCode = 134
-        versionName = "0.88.2"
+        versionCode = 135
+        versionName = "0.89.0"
     }
 
     signingConfigs {

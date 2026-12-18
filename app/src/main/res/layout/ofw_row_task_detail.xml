@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:id="@+id/ofw_row" android:minHeight="44dp" android:paddingTop="2dp" android:paddingBottom="2dp">
+    <ImageView android:id="@+id/ofw_check" android:layout_width="32dp" android:layout_height="32dp" android:src="@drawable/ofw_unchecked" android:scaleType="centerInside" android:padding="7dp" android:contentDescription="@string/ofw_complete" />
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:orientation="vertical" android:layout_weight="1">
+        <TextView android:id="@+id/ofw_row_title" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="12sp" android:textColor="@color/ofw_ink" android:fontFamily="sans-serif" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" tools:text="Review homepage" />
+        <TextView android:id="@+id/ofw_row_meta" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="10sp" android:textColor="@color/ofw_sub" android:fontFamily="sans-serif" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:layout_marginTop="3dp" tools:text="Work · #Design" />
+    </LinearLayout>
+    <TextView android:id="@+id/ofw_row_trailing" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="10sp" android:textColor="@color/ofw_sub" android:fontFamily="sans-serif" android:includeFontPadding="false" android:layout_marginStart="4dp" android:maxLines="1" tools:text="10:00" />
+</LinearLayout>
