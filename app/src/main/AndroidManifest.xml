@@ -107,15 +107,18 @@
             </intent-filter>
         </receiver>
 
+        <!-- Empty taskAffinity on the widget activities: otherwise they join the app's task and bring it to the front. -->
         <activity
             android:name=".ui.widget.WidgetClickActivity"
             android:exported="false"
+            android:taskAffinity=""
             android:excludeFromRecents="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <activity
             android:name=".ui.widget.WidgetQuickAddActivity"
             android:exported="false"
+            android:taskAffinity=""
             android:excludeFromRecents="true"
             android:windowSoftInputMode="stateVisible|adjustResize"
             android:theme="@style/Theme.OnlyFlows.Dialog" />
@@ -123,6 +126,7 @@
         <activity
             android:name=".ui.widget.WidgetConfigActivity"
             android:exported="false"
+            android:taskAffinity=""
             android:excludeFromRecents="true"
             android:theme="@style/Theme.OnlyFlows.Dialog">
             <intent-filter>
@@ -146,6 +150,7 @@
         <activity
             android:name=".ui.widget.CountdownWidgetConfigActivity"
             android:exported="false"
+            android:taskAffinity=""
             android:excludeFromRecents="true"
             android:theme="@style/Theme.OnlyFlows.Dialog">
             <intent-filter>

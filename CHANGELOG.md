@@ -5,6 +5,15 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/).
 
 ---
 
+## [0.89.1] — 2026-12-29 · Cocher sans ouvrir l'app
+
+### Corrigé
+
+- **Cocher une tâche depuis un widget n'ouvre plus l'app.** Quand OnlyFlows était déjà ouvert en arrière-plan, il passait au premier plan ; on reste maintenant sur l'écran d'accueil.
+- **Ajout rapide et réglages des widgets** : même correction, on revient à l'écran d'accueil en les fermant.
+
+---
+
 ## [0.89.0] — 2026-12-18 · 16 nouveaux widgets
 
 ### Ajouté
